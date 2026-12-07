@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CAT Pad Ink Pro - Bảng viết được tạo bởi thầy Trọng</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- PDF.js v3.11.174 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <!-- jsPDF v2.5.1 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #e2e8f0;
+        }
+        #canvas-stage {
+            touch-action: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        #canvas-stage canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .tool-btn {
+            transition: all 0.15s ease;
+        }
+        .tool-btn.active {
+            background-color: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+        }
+        .tool-btn.active:hover {
+            background-color: #1d4ed8;
+        }
+        .sub-btn.active {
+            background-color: #dbeafe;
+            color: #1d4ed8;
+            border-color: #3b82f6;
+        }
+        .pen-dot {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .pen-dot.active {
+            transform: scale(1.22);
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Focus Mode */
+        body.focus-mode #app-header { display: none; }
+        body.focus-mode #sub-toolbar { padding-top: 4px; padding-bottom: 4px; }
+        body.focus-mode #btn-exit-focus { display: flex; }
+
+        /* Con trỏ bút có tay cầm & đầu ngòi */
+        #custom-pen-cursor {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 52px;
+            height: 52px;
+            pointer-events: none;
+            z-index: 60;
+            will-change: transform;
+            filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.28));
+            transition: opacity 0.12s ease;
+        }
+        #custom-pen-cursor svg {
+            width: 100%;
+            height: 100%;
+            transform-origin: 3px 49px;
+            transition: transform 0.08s ease;
+        }
+        #custom-pen-cursor.writing svg {
+            transform: rotate(-6deg) scale(0.95);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col text-slate-800">
+
+    <!-- ==================== 1. HEADER ==================== -->
+    <header id="app-header" class="h-14 bg-white border-b border-slate-200 px-2 sm:px-3 flex items-center justify-between gap-2 z-30 shrink-0 shadow-sm">
+        <!-- Trái: Menu Sổ tay & Tiêu đề bài giảng inline -->
+        <div class="flex items-center gap-1 min-w-0">
+            <div class="relative flex items-center">
+                <button id="btn-notebook-menu" title="Menu Sổ tay" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 transition shrink-0">
+                    <div class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">CAT</div>
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <!-- Dropdown Menu Sổ tay -->
+                <div id="notebook-dropdown" class="hidden absolute left-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-sm">
+                    <button id="menu-library" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        Thư viện sổ tay
+                    </button>
+                    <button id="menu-journal" class="w-full px-3.5 py-2 text-left hover:bg-indigo-50 flex items-center gap-2.5 text-indigo-700 font-medium">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Nhật ký mở file (7 ngày)
+                    </button>
+                    <button id="menu-new-nb" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        Tạo sổ mới
+                    </button>
+                    <button id="menu-rename-nb" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        Đổi tên sổ
+                    </button>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <button id="menu-save-catpad" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                        Lưu tệp dự phòng .catpad
+                    </button>
+                    <button id="menu-open-catpad" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z"/></svg>
+                        Mở tệp .catpad
+                    </button>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <button id="menu-import-pdf" class="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-700 font-medium">
+                        <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Nhập file PDF...
+                    </button>
+                    <button id="menu-export-png" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        Xuất ảnh PNG (trang này)
+                    </button>
+                    <button id="menu-export-pdf" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 text-blue-700 font-semibold">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        Xuất PDF chuyên nghiệp...
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tiêu đề tác giả & tiêu đề bài giảng sửa trực tiếp -->
+            <div class="flex flex-col min-w-0 justify-center">
+                <span class="px-2 text-[10px] sm:text-[11px] font-bold text-blue-600 leading-tight truncate">Bảng viết được tạo bởi thầy Trọng</span>
+                <input type="text" id="notebook-title-input" title="Nhấp để sửa tiêu đề bài giảng trực tiếp"
+                    class="px-2 py-0.5 rounded-md bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-xs sm:text-sm font-semibold text-slate-800 transition w-[150px] sm:w-[230px] md:w-[280px] truncate" />
+            </div>
+            <span id="save-status-badge" class="hidden xl:inline-flex items-center text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Đã lưu</span>
+        </div>
+
+        <!-- Giữa: Nền giấy & Điều hướng trang -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- Chọn nền giấy -->
+            <div class="relative">
+                <button id="btn-bg-menu" title="Chọn nền giấy vở" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 6h16M12 4v16"/></svg>
+                    <span id="bg-label" class="hidden md:inline">Kẻ ngang</span>
+                </button>
+                <div id="bg-dropdown" class="hidden absolute right-0 sm:left-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 z-50 text-xs">
+                    <div class="px-2.5 py-1 text-[10px] font-bold uppercase text-slate-400">Chọn kiểu giấy</div>
+                    <button data-bg="blank" class="bg-opt w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 flex items-center gap-2 font-medium"><span class="w-3.5 h-3.5 rounded border border-slate-300 bg-white"></span>Giấy trắng</button>
+                    <button data-bg="lined" class="bg-opt w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 flex items-center gap-2 font-medium"><span class="w-3.5 h-3.5 rounded border border-blue-200 bg-blue-50"></span>Vở kẻ ngang (lề đỏ)</button>
+                    <button data-bg="grid" class="bg-opt w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 flex items-center gap-2 font-medium"><span class="w-3.5 h-3.5 rounded border border-indigo-200 bg-indigo-50"></span>Vở ô ly vuông</button>
+                    <button data-bg="dot" class="bg-opt w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 flex items-center gap-2 font-medium"><span class="w-3.5 h-3.5 rounded border border-slate-300 bg-slate-100"></span>Giấy chấm bi</button>
+                    <button data-bg="blackboard" class="bg-opt w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 flex items-center gap-2 font-medium"><span class="w-3.5 h-3.5 rounded border border-emerald-900 bg-[#133325]"></span>Bảng đen phấn trắng</button>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <button id="btn-apply-bg-all" class="w-full px-2.5 py-1.5 rounded-lg text-center bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold transition">Áp dụng cho toàn bộ sổ</button>
+                </div>
+            </div>
+
+            <!-- Hướng giấy A4 -->
+            <button id="btn-toggle-orientation" title="Đổi hướng giấy A4 Dọc / Ngang" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+
+            <!-- Điều hướng trang -->
+            <div class="flex items-center bg-slate-100 rounded-lg p-0.5">
+                <button id="btn-prev-page" title="Trang trước (←)" class="p-1.5 rounded-md hover:bg-white disabled:opacity-30 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button id="btn-page-overview" title="Quản lý tất cả các trang" class="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-white rounded-md transition whitespace-nowrap">
+                    Trang 1/1
+                </button>
+                <button id="btn-next-page" title="Trang sau (→)" class="p-1.5 rounded-md hover:bg-white disabled:opacity-30 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <button id="btn-add-page" title="Thêm trang mới ngay sau trang hiện tại" class="p-1.5 ml-0.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Phải: Undo/Redo, Focus Mode, Nhật ký, Mở PDF nhanh, Xuất PDF nhanh -->
+        <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-undo" title="Hoàn tác (Ctrl+Z)" class="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            </button>
+            <button id="btn-redo" title="Làm lại (Ctrl+Y)" class="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+            </button>
+            <button id="btn-focus-mode" title="Chế độ Tập trung (Phím F)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-700 transition hidden sm:flex">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            </button>
+            <button id="btn-quick-journal" title="Nhật ký mở file CAT Pad (tự động lưu trong 7 ngày)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="hidden xl:inline">Nhật ký</span>
+            </button>
+            <button id="btn-quick-open-pdf" title="Mở file PDF để viết trực tiếp" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span class="hidden lg:inline">Mở PDF</span>
+            </button>
+            <button id="btn-quick-export-pdf" title="Xuất file PDF chuyên nghiệp" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span class="hidden lg:inline">Xuất PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 2. THANH CÔNG CỤ VẼ (SUB-TOOLBAR) ==================== -->
+    <div id="sub-toolbar" class="bg-white/95 backdrop-blur border-b border-slate-200 px-2 sm:px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0 overflow-x-auto no-scrollbar">
+        <!-- Nhóm công cụ chính -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <button data-tool="pen" class="tool-btn active flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút viết (P)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                <span class="hidden md:inline">Bút</span>
+            </button>
+            <button data-tool="highlighter" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút dạ quang (H)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                <span class="hidden md:inline">Dạ quang</span>
+            </button>
+            <button data-tool="eraser" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Tẩy thông minh (E)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span class="hidden md:inline">Tẩy</span>
+            </button>
+
+            <!-- Menu Hình học -->
+            <div class="relative">
+                <button id="btn-shapes-menu" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Vẽ hình học (L / C)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    <span id="active-shape-label" class="hidden md:inline">Hình học</span>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+            </div>
+
+            <button data-tool="select" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chọn Ảnh/Chữ & Khoanh vùng Lasso (S)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
+                <span class="hidden md:inline">Chọn / Lasso</span>
+            </button>
+            <button data-tool="text" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chèn Văn bản (T)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8"/></svg>
+                <span class="hidden lg:inline">Chữ</span>
+            </button>
+            <button id="btn-insert-image" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition" title="Chèn ảnh từ máy hoặc nhấn Ctrl+V để dán">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span class="hidden lg:inline">Ảnh</span>
+            </button>
+            <button data-tool="laser" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-white" title="Bút Laser chỉ bài (K)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                <span class="hidden lg:inline">Laser</span>
+            </button>
+        </div>
+
+        <!-- Tùy chỉnh động theo công cụ đang chọn -->
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Tùy chọn Bút / Hình học / Chữ -->
+            <div id="opt-pen-group" class="flex items-center gap-2">
+                <div id="pen-colors" class="flex items-center gap-1.5">
+                    <button data-color="#0f172a" id="adaptive-ink-dot" class="pen-dot active w-5 h-5 rounded-full bg-slate-900 border border-slate-300" title="Đen (tự đổi Trắng trên bảng đen)"></button>
+                    <button data-color="#1d4ed8" class="pen-dot w-5 h-5 rounded-full bg-blue-700 border border-slate-300" title="Xanh dương"></button>
+                    <button data-color="#dc2626" class="pen-dot w-5 h-5 rounded-full bg-red-600 border border-slate-300" title="Đỏ"></button>
+                    <button data-color="#15803d" class="pen-dot w-5 h-5 rounded-full bg-green-700 border border-slate-300" title="Xanh lá"></button>
+                    <button data-color="#7e22ce" class="pen-dot w-5 h-5 rounded-full bg-purple-700 border border-slate-300" title="Tím"></button>
+                    <input type="color" id="custom-color-picker" value="#0f172a" title="Màu tùy chỉnh" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0">
+                </div>
+                <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                    <input type="range" id="stroke-width-slider" min="1" max="20" value="3" class="w-16 sm:w-20 accent-blue-600 cursor-pointer" title="Độ dày nét">
+                    <span id="stroke-width-label" class="text-xs font-semibold text-slate-600 w-7 text-center">3px</span>
+                </div>
+                <!-- Chế độ bút Mịn / Nét -->
+                <div id="pen-mode-group" class="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200" title="Chế độ vẽ: Mịn (chống rung, đường cong mượt) hoặc Nét (sắc gọn, chính xác từng chi tiết)">
+                    <button data-pen-mode="smooth" class="sub-btn active px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Mịn</button>
+                    <button data-pen-mode="crisp" class="sub-btn px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Nét</button>
+                </div>
+            </div>
+
+            <!-- Tùy chọn Dạ quang -->
+            <div id="opt-highlighter-group" class="hidden items-center gap-1.5">
+                <button data-hl-color="#facc15" class="pen-dot active w-5 h-5 rounded-full bg-yellow-400 border border-yellow-500" title="Vàng"></button>
+                <button data-hl-color="#4ade80" class="pen-dot w-5 h-5 rounded-full bg-green-400 border border-green-500" title="Xanh lá"></button>
+                <button data-hl-color="#f472b6" class="pen-dot w-5 h-5 rounded-full bg-pink-400 border border-pink-500" title="Hồng"></button>
+                <button data-hl-color="#38bdf8" class="pen-dot w-5 h-5 rounded-full bg-sky-400 border border-sky-500" title="Xanh dương"></button>
+            </div>
+
+            <!-- Tùy chọn Tẩy -->
+            <div id="opt-eraser-group" class="hidden items-center gap-1.5">
+                <div class="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button data-eraser-mode="area" class="sub-btn active px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Tẩy vùng</button>
+                    <button data-eraser-mode="stroke" class="sub-btn px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Tẩy cả nét</button>
+                </div>
+                <div class="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button data-eraser-size="14" class="sub-btn px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Nhỏ</button>
+                    <button data-eraser-size="32" class="sub-btn active px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">Trung</button>
+                    <button data-eraser-size="64" class="sub-btn px-2 py-1 rounded-md text-[11px] font-semibold border border-transparent">To</button>
+                </div>
+            </div>
+
+            <!-- Thanh hành động nhanh cho Lasso -->
+            <div id="opt-lasso-actions" class="hidden items-center gap-1.5 bg-blue-50 border border-blue-200 px-2 py-1 rounded-lg">
+                <span class="text-[11px] font-semibold text-blue-700">Cụm nét:</span>
+                <input type="color" id="lasso-recolor-picker" value="#dc2626" title="Đổi màu cụm nét đang chọn" class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0">
+                <button id="btn-lasso-delete" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700">Xóa cụm</button>
+            </div>
+        </div>
+
+        <!-- Phải: Palm Rejection, Xóa sạch trang, Xóa trang -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-palm-rejection" title="Chống chạm lòng bàn tay (chỉ nhận bút Stylus)" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>
+                <span class="hidden xl:inline">Chỉ bút</span>
+            </button>
+
+            <button id="btn-clear-page" title="Xóa sạch nội dung trang hiện tại" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span class="hidden xl:inline">Xóa sạch</span>
+            </button>
+
+            <button id="btn-delete-page" title="Xóa 1 hoặc nhiều trang lựa chọn" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                <span class="hidden xl:inline">Xóa trang</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Dropdown Hình học -->
+    <div id="shapes-dropdown" class="hidden fixed bg-white rounded-xl shadow-2xl border border-slate-200 p-2.5 z-50 w-[410px] max-w-[94vw] max-h-[75vh] overflow-y-auto text-xs">
+        <div class="px-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Hình học phẳng (2D)</div>
+        <div class="grid grid-cols-2 gap-1 mb-2">
+            <button data-shape="line" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/></svg>Đường thẳng (L)
+            </button>
+            <button data-shape="arrow" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="11 5 19 5 19 13"/></svg>Mũi tên / Vector
+            </button>
+            <button data-shape="circle" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>Đường tròn (C)
+            </button>
+            <button data-shape="ellipse" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="5.5"/></svg>Đường Elip
+            </button>
+            <button data-shape="rect" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Hình chữ nhật
+            </button>
+            <button data-shape="triangle" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 4 3 20 21 20"/></svg>Tam giác cân
+            </button>
+            <button data-shape="right-triangle" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 5 20 20 20"/><path d="M5 16h4v4"/></svg>Tam giác vuông
+            </button>
+            <button data-shape="parallelogram" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="8 6 21 6 16 18 3 18"/></svg>Hình bình hành
+            </button>
+            <button data-shape="rhombus" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 21 12 12 21 3 12"/></svg>Hình thoi
+            </button>
+        </div>
+
+        <div class="px-1.5 pt-1.5 pb-1 border-t border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">Đồ thị &amp; Hệ tọa độ</div>
+        <div class="grid grid-cols-2 gap-1 mb-2">
+            <button data-shape="oxy" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V3m0 0l-3 3m3-3l3 3M3 12h18m0 0l-3-3m3 3l-3 3"/></svg>Hệ trục Oxy
+            </button>
+            <button data-shape="oxyz" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14V3m0 0l-2.5 2.5M10 3l2.5 2.5M10 14h11m0 0l-2.5-2.5M21 14l-2.5 2.5M10 14l-6.5 6.5m0 0h3.5m-3.5 0v-3.5"/></svg>Hệ tọa độ Oxyz
+            </button>
+            <button data-shape="parabola" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5c2.5 19 13.5 19 16 0"/></svg>Parabol
+            </button>
+            <button data-shape="hyperbola" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4c6 5 6 11 0 16M20 4c-6 5-6 11 0 16"/></svg>Hypecbol
+            </button>
+        </div>
+
+        <div class="px-1.5 pt-1.5 pb-1 border-t border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">Hình học không gian (3D)</div>
+        <div class="grid grid-cols-2 gap-1">
+            <button data-shape="cuboid" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="13" height="12"/><path d="M3 8l5-4h13v12l-5 4M16 8l5-4"/><path d="M8 4v12l-5 4M8 16h13" stroke-dasharray="2 2"/></svg>Hình hộp chữ nhật
+            </button>
+            <button data-shape="cube" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="9" width="11" height="11"/><path d="M4 9l5-5h11v11l-5 5M15 9l5-5"/><path d="M9 4v11l-5 5M9 15h11" stroke-dasharray="2 2"/></svg>Hình lập phương
+            </button>
+            <button data-shape="cylinder" class="shape-opt flex items-center gap-2 px-2.5 py-2 rounded-lg font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 col-span-2">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V6"/><path d="M5 18c0-1.55 3.13-2.8 7-2.8s7 1.25 7 2.8" stroke-dasharray="2 2"/></svg>Hình trụ đáy tròn
+            </button>
+        </div>
+    </div>
+
+    <!-- Nút thoát Focus Mode -->
+    <button id="btn-exit-focus" title="Thoát chế độ Tập trung (Phím F)" class="hidden fixed top-2 right-2 z-50 items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900/80 text-white text-xs font-semibold shadow-lg hover:bg-slate-900 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        Thoát Tập trung
+    </button>
+
+    <!-- ==================== 3. KHÔNG GIAN BẢNG VIẾT ==================== -->
+    <main id="workspace" class="flex-1 overflow-auto relative p-3 sm:p-5">
+        <div id="workspace-inner" class="min-w-full min-h-full flex justify-center items-start">
+            <div id="canvas-wrapper" class="relative bg-white shadow-2xl rounded-sm shrink-0" style="width: 794px; height: 1123px;">
+                <div id="canvas-stage">
+                    <!-- Lớp 1: Nền giấy + Trang PDF -->
+                    <canvas id="bg-canvas" class="pointer-events-none"></canvas>
+                    <!-- Lớp 2: Đối tượng Ảnh & Văn bản -->
+                    <canvas id="obj-canvas" class="pointer-events-none"></canvas>
+                    <!-- Lớp 3: Mực viết tay & Hình học -->
+                    <canvas id="ink-canvas" class="pointer-events-none"></canvas>
+                    <!-- Lớp tương tác: Preview hình, Lasso, Khung chọn, Con trỏ tẩy, Laser -->
+                    <canvas id="preview-canvas" class="cursor-crosshair"></canvas>
+                </div>
+                <!-- Ô nhập văn bản trực tiếp (hiện khi dùng công cụ Text) -->
+                <div id="inline-text-box" class="hidden absolute z-40">
+                    <textarea id="inline-text-input" rows="1" placeholder="Nhập văn bản..." class="min-w-[140px] bg-white/90 border-2 border-blue-500 rounded-lg px-2 py-1 outline-none shadow-lg resize-both font-medium leading-snug"></textarea>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Thanh Zoom nổi góc dưới phải (Chỉ Zoom trang giấy, giữ cố định tiêu đề) -->
+    <div class="fixed bottom-4 right-4 z-30 flex items-center gap-1 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl px-2.5 py-1.5">
+        <button id="btn-wheel-zoom-toggle" title="Bật để lăn chuột phóng to/thu nhỏ trang giấy trực tiếp (không cần giữ Ctrl)" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition mr-0.5">
+            Lăn: Cuộn
+        </button>
+        <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
+        <button id="btn-zoom-out" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100" title="Thu nhỏ trang giấy (Ctrl + -)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+        </button>
+        <span id="zoom-label" class="text-xs font-bold text-slate-700 min-w-[44px] text-center">100%</span>
+        <button id="btn-zoom-in" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100" title="Phóng to trang giấy (Ctrl + +)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </button>
+        <button id="btn-zoom-width" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 ml-0.5 transition" title="Phóng to tràn hết chiều rộng màn hình">Tràn rộng</button>
+        <button id="btn-zoom-fit" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition" title="Thu nhỏ vừa trọn 1 trang trong màn hình">Vừa trang</button>
+    </div>
+
+    <!-- Input file ẩn -->
+    <input type="file" id="input-pdf-file" accept="application/pdf" class="hidden">
+    <input type="file" id="input-image-file" accept="image/*" class="hidden">
+    <input type="file" id="input-catpad-file" accept=".catpad,application/json" class="hidden">
+
+    <!-- ==================== 4. CÁC MODAL CHỨC NĂNG ==================== -->
+
+    <!-- MODAL: THƯ VIỆN SỔ TAY -->
+    <div id="modal-library" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-base">Thư viện Sổ tay</h3>
+                <div class="flex items-center gap-2">
+                    <button id="btn-lib-new" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">+ Tạo sổ mới</button>
+                    <button data-close="modal-library" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+                </div>
+            </div>
+            <div id="library-list" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: NHẬT KÝ MỞ FILE CAT PAD (LƯU TỐI ĐA 7 NGÀY) -->
+    <div id="modal-journal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/70">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Nhật ký mở file CAT Pad (7 ngày gần nhất)
+                    </h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Tự động sao lưu mỗi khi viết. Nếu quên lưu file, mở lại hôm sau vẫn còn nguyên (tự dọn sau 7 ngày).</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-journal-snapshot" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">Lưu mốc ngay</button>
+                    <button data-close="modal-journal" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+                </div>
+            </div>
+            <div id="journal-list" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: QUẢN LÝ TẤT CẢ CÁC TRANG (PAGE OVERVIEW) -->
+    <div id="modal-pages" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Quản lý tất cả các trang (<span id="overview-count">1</span>)</h3>
+                    <p class="text-[11px] text-slate-500">Tick ô vuông ở góc mỗi trang để chọn xóa 1 hoặc nhiều trang cùng lúc.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-overview-select-all" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">Chọn tất cả</button>
+                    <button id="btn-overview-delete-selected" disabled class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-xs font-semibold transition">Xóa đã chọn (0)</button>
+                    <button id="btn-overview-add" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition">+ Thêm trang mới</button>
+                    <button data-close="modal-pages" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+                </div>
+            </div>
+            <div id="overview-grid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 flex-1 bg-slate-100/70"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: NHẬP FILE PDF -->
+    <div id="modal-import-pdf" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800">Nhập file PDF để giảng dạy</h3>
+                <button data-close="modal-import-pdf" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="bg-rose-50 border border-rose-100 rounded-xl p-3 text-xs text-rose-900">
+                    <div class="font-bold truncate" id="import-pdf-name">document.pdf</div>
+                    <div class="text-rose-700 mt-0.5">Tổng số trang: <strong id="import-pdf-total">0</strong> trang</div>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-slate-600 uppercase">Chọn trang cần mở</label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input type="radio" name="pdf-mode" value="all" checked class="accent-blue-600">
+                        <span class="text-sm font-medium">Mở toàn bộ tất cả các trang</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input type="radio" name="pdf-mode" value="custom" class="accent-blue-600">
+                        <span class="text-sm font-medium">Mở theo trang tùy chọn</span>
+                    </label>
+                    <div id="import-pdf-custom-wrap" class="hidden pl-3">
+                        <input type="text" id="import-pdf-range" placeholder="Ví dụ: 1, 3, 5-8" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                    <label class="text-xs font-bold text-slate-600 uppercase">Đích chèn</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer text-xs font-medium hover:bg-slate-50">
+                            <input type="radio" name="pdf-target" value="append" checked class="accent-blue-600">
+                            Chèn vào sổ hiện tại
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer text-xs font-medium hover:bg-slate-50">
+                            <input type="radio" name="pdf-target" value="new" class="accent-blue-600">
+                            Tạo sổ mới từ PDF
+                        </label>
+                    </div>
+                </div>
+                <div id="import-pdf-progress" class="hidden space-y-1">
+                    <div class="flex justify-between text-xs font-semibold text-blue-700">
+                        <span id="import-pdf-status">Đang xử lý...</span>
+                        <span id="import-pdf-pct">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                        <div id="import-pdf-bar" class="bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button data-close="modal-import-pdf" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Hủy</button>
+                <button id="btn-confirm-import-pdf" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm">Nạp PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: XUẤT PDF CHUYÊN NGHIỆP -->
+    <div id="modal-export-pdf" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800">Xuất PDF chuyên nghiệp</h3>
+                <button data-close="modal-export-pdf" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Tên file PDF:</label>
+                    <input type="text" id="export-pdf-filename" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-slate-600 uppercase">Phạm vi xuất</label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 cursor-pointer text-sm hover:bg-slate-50">
+                        <input type="radio" name="export-scope" value="all" checked class="accent-blue-600">
+                        Tất cả các trang (<span id="export-total-pages">1</span> trang)
+                    </label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 cursor-pointer text-sm hover:bg-slate-50">
+                        <input type="radio" name="export-scope" value="current" class="accent-blue-600">
+                        Chỉ trang hiện tại (Trang <span id="export-current-page">1</span>)
+                    </label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 cursor-pointer text-sm hover:bg-slate-50">
+                        <input type="radio" name="export-scope" value="custom" class="accent-blue-600">
+                        Chọn lọc từng trang / khoảng trang
+                    </label>
+                    <div id="export-custom-wrap" class="hidden space-y-2 pl-2">
+                        <input type="text" id="export-range-input" placeholder="Nhập khoảng (VD: 1-3, 5) hoặc tick bên dưới" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <div id="export-page-checkboxes" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-50 rounded-lg border border-slate-200"></div>
+                    </div>
+                </div>
+                <div id="export-pdf-status" class="hidden text-xs font-semibold text-blue-600">Đang ghép và xuất PDF chất lượng cao...</div>
+            </div>
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button data-close="modal-export-pdf" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Hủy</button>
+                <button id="btn-confirm-export-pdf" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm">Tải file PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: XÓA SẠCH TRANG -->
+    <div id="modal-clear-page" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-slate-200 overflow-hidden">
+            <div class="p-5 space-y-3">
+                <h3 class="font-bold text-slate-800 text-base">Xóa sạch nội dung trang này</h3>
+                <p class="text-xs text-slate-500">Nền giấy và trang PDF gốc sẽ luôn được giữ nguyên.</p>
+                <div class="space-y-2 pt-1">
+                    <button id="btn-clear-ink-only" class="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">Chỉ xóa nét mực &amp; hình vẽ</button>
+                    <button id="btn-clear-all-content" class="w-full py-2.5 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">Xóa cả nét mực, ảnh dán &amp; văn bản</button>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+                <button data-close="modal-clear-page" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: XÁC NHẬN & NHẬP TÊN -->
+    <div id="modal-dialog" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-slate-200 overflow-hidden">
+            <div class="p-5 space-y-3">
+                <h3 id="dialog-title" class="font-bold text-slate-800 text-base">Xác nhận</h3>
+                <p id="dialog-msg" class="text-sm text-slate-600"></p>
+                <input type="text" id="dialog-input" class="hidden w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button id="dialog-cancel" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Hủy</button>
+                <button id="dialog-ok" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST THÔNG BÁO -->
+    <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- CON TRỎ BÚT ĐIỆN TỬ CÓ TAY CẦM & ĐẦU NGÒI -->
+    <div id="custom-pen-cursor" class="hidden">
+        <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Đuôi bút (nút bấm) -->
+            <path d="M42.8 3.6L48.4 9.2C49.3 10.1 49.3 11.5 48.4 12.4L45.6 15.2L36.8 6.4L39.6 3.6C40.5 2.7 41.9 2.7 42.8 3.6Z" fill="#334155" stroke="#0f172a" stroke-width="1.2"/>
+            <!-- Thân bút trên -->
+            <path d="M36.8 6.4L45.6 15.2L30.2 30.6L21.4 21.8L36.8 6.4Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2"/>
+            <!-- Ánh sáng dọc thân bút -->
+            <path d="M37.5 9.2L24.5 22.2" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+            <!-- Kẹp bút kim loại -->
+            <path d="M39.5 11.5L47.2 19.2C47.8 19.8 47.8 20.8 47.2 21.4L39.2 29.4" stroke="#cbd5e1" stroke-width="2.1" stroke-linecap="round"/>
+            <!-- Tay cầm chống trượt (Grip) -->
+            <path d="M21.4 21.8L30.2 30.6L21.2 39.6L12.4 30.8L21.4 21.8Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.2"/>
+            <!-- Vân ngang tay cầm -->
+            <path d="M19.2 24L28 32.8M16.8 26.4L25.6 35.2M14.5 28.7L23.3 37.5" stroke="#475569" stroke-width="1.1" stroke-linecap="round"/>
+            <!-- Khuyên kim loại nối đầu bút -->
+            <path d="M12.4 30.8L21.2 39.6L19.1 41.7L10.3 32.9L12.4 30.8Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+            <!-- Đầu côn ngòi bút -->
+            <path d="M10.3 32.9L19.1 41.7L7.5 47.2L4.8 44.5L10.3 32.9Z" fill="#f8fafc" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>
+            <!-- Đầu ngòi mực (đổi màu theo màu bút đang chọn) -->
+            <path id="pen-cursor-nib" d="M4.8 44.5L7.5 47.2L2.2 49.8L4.8 44.5Z" fill="#0f172a" stroke="#0f172a" stroke-width="0.9" stroke-linejoin="round"/>
+            <!-- Chấm định vị chính xác điểm đặt ngòi -->
+            <circle id="pen-cursor-dot" cx="2.2" cy="49.8" r="1.5" fill="#0f172a"/>
+        </svg>
+    </div>
+
+    <!-- ==================== 5. JAVASCRIPT LOGIC ==================== -->
+    <script>
+    (function () {
+        'use strict';
+
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // ==================== HẰNG SỐ & TRẠNG THÁI ====================
+        const A4_PORTRAIT = { w: 794, h: 1123 };
+        const A4_LANDSCAPE = { w: 1123, h: 794 };
+        const DPR = Math.max(2, window.devicePixelRatio || 2);
+        const MAX_HISTORY = 30;
+        const IMAGE_CACHE = new Map();
+
+        const state = {
+            notebooks: [],
+            currentNb: null,
+            pageIdx: 0,
+
+            tool: 'pen', // pen | highlighter | eraser | shape | select | text | laser
+            shapeType: 'line',
+            penColor: '#0f172a',
+            hlColor: '#facc15',
+            strokeWidth: 3,
+            penMode: 'smooth', // smooth (Bút mịn) | crisp (Bút nét)
+            eraserMode: 'area', // area | stroke
+            eraserSize: 32,
+            palmRejection: false,
+            zoom: 1,
+            wheelToZoom: false,
+
+            // Trạng thái vẽ
+            isDrawing: false,
+            activePointerId: null,
+            currentStroke: null,
+            shapeStart: null,
+
+            // Chọn đối tượng (Ảnh / Text) & Lasso
+            selectedObjId: null,
+            objDragMode: null,
+            objDragStart: null,
+            objInitRect: null,
+
+            lassoPoints: [],
+            selectedStrokeIds: [],
+            lassoBounds: null,
+            isDraggingLasso: false,
+            lassoDragLast: null,
+
+            // Text inline
+            editingTextPos: null,
+
+            // Laser pointer
+            laserTrail: [],
+            laserAnimId: null,
+
+            // Undo/Redo per pageId
+            historyMap: new Map(),
+
+            // Pending PDF import
+            pendingPdfDoc: null,
+            pendingPdfName: ''
+        };
+
+        // DOM Canvas
+        const bgCanvas = document.getElementById('bg-canvas');
+        const objCanvas = document.getElementById('obj-canvas');
+        const inkCanvas = document.getElementById('ink-canvas');
+        const previewCanvas = document.getElementById('preview-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const objCtx = objCanvas.getContext('2d');
+        const inkCtx = inkCanvas.getContext('2d');
+        const previewCtx = previewCanvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const workspace = document.getElementById('workspace');
+
+        // ==================== TIỆN ÍCH CHUNG ====================
+        function uid(prefix = 'id') {
+            return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        }
+
+        function formatNowTitle() {
+            const d = new Date();
+            const p = n => String(n).padStart(2, '0');
+            return `BÀI GIẢNG - ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+
+        function sanitizeFilename(name) {
+            return (name || 'CAT_Pad_Ink').replace(/[\\/:*?"<>|]/g, '_').trim();
+        }
+
+        function getDim(orientation) {
+            return orientation === 'landscape' ? A4_LANDSCAPE : A4_PORTRAIT;
+        }
+
+        function getCurrentPage() {
+            return state.currentNb ? state.currentNb.pages[state.pageIdx] : null;
+        }
+
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = { info: 'bg-slate-800', success: 'bg-emerald-600', warning: 'bg-amber-600', error: 'bg-red-600' }[type] || 'bg-slate-800';
+            el.className = `${bg} text-white px-4 py-2 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+            el.textContent = msg;
+            box.appendChild(el);
+            requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
+        }
+
+        // Modal Dialog
+        let dialogCb = null;
+        function openDialog({ title, msg, isPrompt = false, defaultVal = '', danger = false, onOk }) {
+            document.getElementById('dialog-title').textContent = title;
+            document.getElementById('dialog-msg').textContent = msg || '';
+            const inp = document.getElementById('dialog-input');
+            const okBtn = document.getElementById('dialog-ok');
+            if (isPrompt) {
+                inp.classList.remove('hidden');
+                inp.value = defaultVal;
+                setTimeout(() => { inp.focus(); inp.select(); }, 50);
+            } else {
+                inp.classList.add('hidden');
+            }
+            okBtn.className = `px-4 py-2 rounded-xl text-xs font-semibold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`;
+            dialogCb = onOk;
+            document.getElementById('modal-dialog').classList.remove('hidden');
+        }
+        document.getElementById('dialog-cancel').addEventListener('click', () => {
+            document.getElementById('modal-dialog').classList.add('hidden');
+            dialogCb = null;
+        });
+        document.getElementById('dialog-ok').addEventListener('click', () => {
+            const val = document.getElementById('dialog-input').value;
+            document.getElementById('modal-dialog').classList.add('hidden');
+            if (dialogCb) dialogCb(val);
+            dialogCb = null;
+        });
+
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById(btn.dataset.close).classList.add('hidden');
+            });
+        });
+
+        // ==================== INDEXEDDB LƯU TRỮ BỀN VỮNG ====================
+        const DB_NAME = 'CATPadInkProDB';
+        const DB_VER = 2;
+        const JOURNAL_RETENTION_DAYS = 7;
+        const JOURNAL_MAX_AGE_MS = JOURNAL_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+        const LAST_SESSION_KEY = 'catpad_last_session_v1';
+        let dbInstance = null;
+
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                if (dbInstance) return resolve(dbInstance);
+                const req = indexedDB.open(DB_NAME, DB_VER);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('notebooks')) {
+                        db.createObjectStore('notebooks', { keyPath: 'id' });
+                    }
+                    if (!db.objectStoreNames.contains('journal')) {
+                        db.createObjectStore('journal', { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function dbGetAllNotebooks() {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('notebooks', 'readonly');
+                const req = tx.objectStore('notebooks').getAll();
+                req.onsuccess = () => resolve(req.result.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)));
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function dbSaveNotebook(nb) {
+            nb.updatedAt = Date.now();
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('notebooks', 'readwrite');
+                tx.objectStore('notebooks').put(nb);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function dbDeleteNotebook(id) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('notebooks', 'readwrite');
+                tx.objectStore('notebooks').delete(id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        // ==================== NHẬT KÝ MỞ FILE CAT PAD (TỐI ĐA 7 NGÀY) ====================
+        function getDateKey(ts = Date.now()) {
+            const d = new Date(ts);
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+
+        async function dbGetAllJournal() {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('journal', 'readonly');
+                const req = tx.objectStore('journal').getAll();
+                req.onsuccess = () => resolve(req.result.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)));
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function dbSaveJournalEntry(entry) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('journal', 'readwrite');
+                tx.objectStore('journal').put(entry);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function dbDeleteJournalEntry(id) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('journal', 'readwrite');
+                tx.objectStore('journal').delete(id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function pruneExpiredJournal() {
+            try {
+                const entries = await dbGetAllJournal();
+                const cutoff = Date.now() - JOURNAL_MAX_AGE_MS;
+                for (const entry of entries) {
+                    if ((entry.savedAt || 0) < cutoff) {
+                        await dbDeleteJournalEntry(entry.id);
+                    }
+                }
+            } catch (err) {
+                console.error('Prune journal error:', err);
+            }
+        }
+
+        async function recordJournalSession(nb, pageIdx = 0, isManualSnapshot = false) {
+            if (!nb) return;
+            try {
+                const now = Date.now();
+                const entryId = isManualSnapshot
+                    ? `snap_${nb.id}_${now}`
+                    : `daily_${nb.id}_${getDateKey(now)}`;
+                const entry = {
+                    id: entryId,
+                    notebookId: nb.id,
+                    title: nb.title,
+                    pageIdx,
+                    pageCount: nb.pages.length,
+                    savedAt: now,
+                    isManual: isManualSnapshot,
+                    snapshot: JSON.parse(JSON.stringify(nb))
+                };
+                await dbSaveJournalEntry(entry);
+            } catch (err) {
+                console.error('Journal save error:', err);
+            }
+        }
+
+        function saveLastSessionPointer() {
+            if (!state.currentNb) return;
+            try {
+                localStorage.setItem(LAST_SESSION_KEY, JSON.stringify({
+                    nbId: state.currentNb.id,
+                    pageIdx: state.pageIdx,
+                    savedAt: Date.now()
+                }));
+            } catch (_) {}
+        }
+
+        let saveTimer = null;
+        function scheduleAutoSave() {
+            const badge = document.getElementById('save-status-badge');
+            badge.textContent = 'Đang lưu...';
+            badge.className = 'hidden xl:inline-flex items-center text-[11px] font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full';
+            saveLastSessionPointer();
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(async () => {
+                if (!state.currentNb) return;
+                try {
+                    await dbSaveNotebook(state.currentNb);
+                    await recordJournalSession(state.currentNb, state.pageIdx, false);
+                    badge.textContent = 'Đã lưu nhật ký';
+                    badge.className = 'hidden xl:inline-flex items-center text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full';
+                } catch (err) {
+                    console.error('AutoSave error:', err);
+                }
+            }, 350);
+        }
+
+        async function flushSaveNow() {
+            if (!state.currentNb) return;
+            saveLastSessionPointer();
+            try {
+                await dbSaveNotebook(state.currentNb);
+                await recordJournalSession(state.currentNb, state.pageIdx, false);
+            } catch (_) {}
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushSaveNow();
+        });
+        window.addEventListener('pagehide', flushSaveNow);
+
+        // ==================== QUẢN LÝ SỔ TAY & TRANG ====================
+        function createBlankPage(bgType = 'lined', orientation = 'portrait', pdfBg = null) {
+            return {
+                id: uid('pg'),
+                orientation,
+                bgType,
+                pdfBg,
+                objects: [],
+                strokes: []
+            };
+        }
+
+        function createNewNotebook(title = null, pages = null) {
+            return {
+                id: uid('nb'),
+                title: title || formatNowTitle(),
+                updatedAt: Date.now(),
+                pages: pages && pages.length ? pages : [createBlankPage('lined', 'portrait')]
+            };
+        }
+
+        function loadImageCached(src) {
+            if (!src) return Promise.resolve(null);
+            if (IMAGE_CACHE.has(src)) {
+                const cached = IMAGE_CACHE.get(src);
+                if (cached.complete) return Promise.resolve(cached);
+            }
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => { IMAGE_CACHE.set(src, img); resolve(img); };
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function setupCanvasSize(orientation) {
+            const dim = getDim(orientation);
+            [bgCanvas, objCanvas, inkCanvas, previewCanvas].forEach(c => {
+                c.width = dim.w * DPR;
+                c.height = dim.h * DPR;
+            });
+            [bgCtx, objCtx, inkCtx, previewCtx].forEach(ctx => {
+                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            });
+            applyZoom();
+        }
+
+        function loadNotebook(nb, pageIndex = 0) {
+            state.currentNb = nb;
+            state.pageIdx = Math.max(0, Math.min(pageIndex, nb.pages.length - 1));
+            document.getElementById('notebook-title-input').value = nb.title;
+            saveLastSessionPointer();
+            recordJournalSession(nb, state.pageIdx, false);
+            loadCurrentPage();
+        }
+
+        async function loadCurrentPage() {
+            const page = getCurrentPage();
+            if (!page) return;
+            state.selectedObjId = null;
+            state.selectedStrokeIds = [];
+            state.lassoBounds = null;
+            updateLassoToolbar();
+            commitInlineText();
+
+            setupCanvasSize(page.orientation);
+            initPageHistoryIfNeeded(page);
+            updateBgUI(page.bgType);
+            updateHeaderPageUI();
+
+            await renderAllLayers();
+        }
+
+        const BG_NAMES = { blank: 'Trắng', lined: 'Kẻ ngang', grid: 'Ô ly', dot: 'Chấm bi', blackboard: 'Bảng đen' };
+        function updateBgUI(bgType) {
+            document.getElementById('bg-label').textContent = BG_NAMES[bgType] || 'Trắng';
+            const adaptiveDot = document.getElementById('adaptive-ink-dot');
+            if (bgType === 'blackboard') {
+                adaptiveDot.dataset.color = '#ffffff';
+                adaptiveDot.style.backgroundColor = '#ffffff';
+                if (state.penColor === '#0f172a') setPenColor('#ffffff');
+            } else {
+                adaptiveDot.dataset.color = '#0f172a';
+                adaptiveDot.style.backgroundColor = '#0f172a';
+                if (state.penColor === '#ffffff') setPenColor('#0f172a');
+            }
+        }
+
+        function updateHeaderPageUI() {
+            const total = state.currentNb.pages.length;
+            const cur = state.pageIdx + 1;
+            document.getElementById('btn-page-overview').textContent = `Trang ${cur}/${total}`;
+            document.getElementById('btn-prev-page').disabled = state.pageIdx === 0;
+            document.getElementById('btn-next-page').disabled = state.pageIdx === total - 1;
+
+            const page = getCurrentPage();
+            const hist = page ? state.historyMap.get(page.id) : null;
+            document.getElementById('btn-undo').disabled = !hist || hist.undo.length <= 1;
+            document.getElementById('btn-redo').disabled = !hist || hist.redo.length === 0;
+        }
+
+        // ==================== UNDO / REDO ====================
+        function clonePageContent(page) {
+            return JSON.stringify({ objects: page.objects, strokes: page.strokes });
+        }
+
+        function initPageHistoryIfNeeded(page) {
+            if (!state.historyMap.has(page.id)) {
+                state.historyMap.set(page.id, { undo: [clonePageContent(page)], redo: [] });
+            }
+        }
+
+        function pushHistory() {
+            const page = getCurrentPage();
+            if (!page) return;
+            initPageHistoryIfNeeded(page);
+            const hist = state.historyMap.get(page.id);
+            hist.undo.push(clonePageContent(page));
+            if (hist.undo.length > MAX_HISTORY) hist.undo.shift();
+            hist.redo = [];
+            updateHeaderPageUI();
+            scheduleAutoSave();
+        }
+
+        async function undo() {
+            const page = getCurrentPage();
+            if (!page) return;
+            const hist = state.historyMap.get(page.id);
+            if (!hist || hist.undo.length <= 1) return;
+            hist.redo.push(hist.undo.pop());
+            const prev = JSON.parse(hist.undo[hist.undo.length - 1]);
+            page.objects = prev.objects;
+            page.strokes = prev.strokes;
+            state.selectedObjId = null;
+            state.selectedStrokeIds = [];
+            state.lassoBounds = null;
+            updateLassoToolbar();
+            await renderAllLayers();
+            updateHeaderPageUI();
+            scheduleAutoSave();
+        }
+
+        async function redo() {
+            const page = getCurrentPage();
+            if (!page) return;
+            const hist = state.historyMap.get(page.id);
+            if (!hist || hist.redo.length === 0) return;
+            const nextStr = hist.redo.pop();
+            hist.undo.push(nextStr);
+            const next = JSON.parse(nextStr);
+            page.objects = next.objects;
+            page.strokes = next.strokes;
+            await renderAllLayers();
+            updateHeaderPageUI();
+            scheduleAutoSave();
+        }
+
+        // ==================== RENDER 3 LỚP CANVAS ====================
+        async function renderAllLayers() {
+            await renderBgLayer();
+            await renderObjLayer();
+            renderInkLayer();
+            renderPreviewLayer();
+        }
+
+        async function renderBgLayer(targetCtx = bgCtx, page = getCurrentPage()) {
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            const w = dim.w, h = dim.h;
+
+            targetCtx.save();
+            targetCtx.fillStyle = page.bgType === 'blackboard' ? '#133325' : '#ffffff';
+            targetCtx.fillRect(0, 0, w, h);
+
+            if (page.pdfBg) {
+                const img = await loadImageCached(page.pdfBg);
+                if (img) targetCtx.drawImage(img, 0, 0, w, h);
+            } else {
+                drawPaperPattern(targetCtx, w, h, page.bgType);
+            }
+            targetCtx.restore();
+        }
+
+        function drawPaperPattern(ctx, w, h, type) {
+            if (type === 'blank' || type === 'blackboard') return;
+            ctx.save();
+            if (type === 'lined') {
+                const step = 32, topMargin = 80, leftMargin = 86;
+                ctx.strokeStyle = '#bfdbfe';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let y = topMargin; y < h - 24; y += step) {
+                    ctx.moveTo(0, y); ctx.lineTo(w, y);
+                }
+                ctx.stroke();
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(leftMargin, 0); ctx.lineTo(leftMargin, h);
+                ctx.stroke();
+                ctx.strokeStyle = '#fecaca';
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.moveTo(leftMargin + 4, 0); ctx.lineTo(leftMargin + 4, h);
+                ctx.stroke();
+            } else if (type === 'grid') {
+                const step = 28;
+                ctx.strokeStyle = '#dbeafe';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = step; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+                for (let y = step; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+                ctx.stroke();
+            } else if (type === 'dot') {
+                const step = 28;
+                ctx.fillStyle = '#94a3b8';
+                for (let x = step; x < w; x += step) {
+                    for (let y = step; y < h; y += step) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            ctx.restore();
+        }
+
+        async function renderObjLayer(targetCtx = objCtx, page = getCurrentPage(), clear = true) {
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            if (clear) targetCtx.clearRect(0, 0, dim.w, dim.h);
+
+            for (const obj of page.objects) {
+                if (obj.type === 'image') {
+                    const img = await loadImageCached(obj.src);
+                    if (img) targetCtx.drawImage(img, obj.x, obj.y, obj.w, obj.h);
+                } else if (obj.type === 'text') {
+                    drawTextObject(targetCtx, obj);
+                }
+            }
+        }
+
+        function drawTextObject(ctx, obj) {
+            ctx.save();
+            ctx.font = `600 ${obj.fontSize || 20}px Inter, sans-serif`;
+            ctx.fillStyle = obj.color || '#0f172a';
+            ctx.textBaseline = 'top';
+            const lines = (obj.text || '').split('\n');
+            const lineH = (obj.fontSize || 20) * 1.35;
+            lines.forEach((line, idx) => {
+                ctx.fillText(line, obj.x, obj.y + idx * lineH);
+            });
+            ctx.restore();
+        }
+
+        function getTextBounds(obj) {
+            objCtx.save();
+            objCtx.font = `600 ${obj.fontSize || 20}px Inter, sans-serif`;
+            const lines = (obj.text || '').split('\n');
+            let maxW = 40;
+            lines.forEach(l => { maxW = Math.max(maxW, objCtx.measureText(l).width); });
+            objCtx.restore();
+            const lineH = (obj.fontSize || 20) * 1.35;
+            return { x: obj.x, y: obj.y, w: maxW + 10, h: Math.max(lineH, lines.length * lineH) };
+        }
+
+        function renderInkLayer(targetCtx = inkCtx, page = getCurrentPage()) {
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            targetCtx.clearRect(0, 0, dim.w, dim.h);
+
+            for (const s of page.strokes) {
+                drawStrokeItem(targetCtx, s);
+            }
+        }
+
+        function drawStrokeItem(ctx, s) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (s.type === 'erase-path') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.strokeStyle = 'rgba(0,0,0,1)';
+                ctx.lineWidth = s.width;
+                drawSmoothPoints(ctx, s.points, 'smooth');
+            } else if (s.type === 'path') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = s.color;
+                ctx.globalAlpha = s.tool === 'highlighter' ? 0.35 : 1;
+                ctx.lineWidth = s.width;
+                const mode = s.mode || 'smooth';
+                if (s.tool === 'pen' && mode === 'smooth') {
+                    ctx.shadowColor = s.color;
+                    ctx.shadowBlur = Math.min(1.2, s.width * 0.25);
+                }
+                drawSmoothPoints(ctx, s.points, mode);
+            } else if (s.type === 'shape') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = s.color;
+                ctx.fillStyle = s.color;
+                ctx.lineWidth = s.width;
+                drawGeometryShape(ctx, s.shape, s.x1, s.y1, s.x2, s.y2, s.width);
+            }
+            ctx.restore();
+        }
+
+        function drawSmoothPoints(ctx, pts, mode = 'smooth') {
+            if (!pts || pts.length === 0) return;
+            if (pts.length === 1) {
+                ctx.beginPath();
+                ctx.arc(pts[0].x, pts[0].y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
+                return;
+            }
+
+            if (mode === 'crisp') {
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i].x, pts[i].y);
+                }
+                ctx.stroke();
+                return;
+            }
+
+            const filtered = [pts[0]];
+            for (let i = 1; i < pts.length - 1; i++) {
+                const prev = filtered[filtered.length - 1];
+                const cur = pts[i];
+                const next = pts[i + 1];
+                filtered.push({
+                    x: prev.x * 0.22 + cur.x * 0.56 + next.x * 0.22,
+                    y: prev.y * 0.22 + cur.y * 0.56 + next.y * 0.22
+                });
+            }
+            filtered.push(pts[pts.length - 1]);
+
+            ctx.beginPath();
+            ctx.moveTo(filtered[0].x, filtered[0].y);
+            for (let i = 1; i < filtered.length - 1; i++) {
+                const midX = (filtered[i].x + filtered[i + 1].x) / 2;
+                const midY = (filtered[i].y + filtered[i + 1].y) / 2;
+                ctx.quadraticCurveTo(filtered[i].x, filtered[i].y, midX, midY);
+            }
+            const last = filtered[filtered.length - 1];
+            ctx.lineTo(last.x, last.y);
+            ctx.stroke();
+        }
+
+        function adjustShapeEnd(start, end, shiftKey, shapeType) {
+            let x2 = end.x, y2 = end.y;
+            if (shiftKey) {
+                const dx = x2 - start.x, dy = y2 - start.y;
+                if (shapeType === 'line' || shapeType === 'arrow') {
+                    const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+                    const dist = Math.hypot(dx, dy);
+                    x2 = start.x + dist * Math.cos(angle);
+                    y2 = start.y + dist * Math.sin(angle);
+                } else {
+                    const size = Math.max(Math.abs(dx), Math.abs(dy));
+                    x2 = start.x + Math.sign(dx || 1) * size;
+                    y2 = start.y + Math.sign(dy || 1) * size;
+                }
+            }
+            return { x2, y2 };
+        }
+
+        function drawGeometryShape(ctx, shape, x1, y1, x2, y2, lw) {
+            const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+            const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+            const w = maxX - minX, h = maxY - minY;
+            const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+
+            ctx.beginPath();
+            if (shape === 'line') {
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            } else if (shape === 'arrow') {
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                const ang = Math.atan2(y2 - y1, x2 - x1);
+                const head = Math.max(12, lw * 4);
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
+                ctx.stroke();
+            } else if (shape === 'rect') {
+                ctx.rect(x1, y1, x2 - x1, y2 - y1);
+                ctx.stroke();
+            } else if (shape === 'circle') {
+                const dx = x2 - x1, dy = y2 - y1;
+                const d = Math.max(Math.abs(dx), Math.abs(dy));
+                const ccx = x1 + Math.sign(dx || 1) * d / 2;
+                const ccy = y1 + Math.sign(dy || 1) * d / 2;
+                ctx.arc(ccx, ccy, Math.max(1, d / 2), 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (shape === 'ellipse') {
+                ctx.ellipse(cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (shape === 'triangle') {
+                ctx.moveTo((x1 + x2) / 2, y1);
+                ctx.lineTo(x1, y2);
+                ctx.lineTo(x2, y2);
+                ctx.closePath();
+                ctx.stroke();
+            } else if (shape === 'right-triangle') {
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x1, y2);
+                ctx.lineTo(x2, y2);
+                ctx.closePath();
+                const sx = Math.sign(x2 - x1) || 1;
+                const sy = Math.sign(y1 - y2) || -1;
+                const m = Math.min(16, Math.abs(x2 - x1) * 0.25, Math.abs(y2 - y1) * 0.25);
+                if (m >= 4) {
+                    ctx.moveTo(x1, y2 + sy * m);
+                    ctx.lineTo(x1 + sx * m, y2 + sy * m);
+                    ctx.lineTo(x1 + sx * m, y2);
+                }
+                ctx.stroke();
+            } else if (shape === 'parallelogram') {
+                const skew = w * 0.24;
+                ctx.moveTo(minX + skew, minY);
+                ctx.lineTo(maxX, minY);
+                ctx.lineTo(maxX - skew, maxY);
+                ctx.lineTo(minX, maxY);
+                ctx.closePath();
+                ctx.stroke();
+            } else if (shape === 'rhombus') {
+                ctx.moveTo(cx, minY);
+                ctx.lineTo(maxX, cy);
+                ctx.lineTo(cx, maxY);
+                ctx.lineTo(minX, cy);
+                ctx.closePath();
+                ctx.stroke();
+            } else if (shape === 'parabola') {
+                ctx.moveTo(x1, y1);
+                ctx.quadraticCurveTo(cx, 2 * y2 - y1, x2, y1);
+                ctx.stroke();
+            } else if (shape === 'hyperbola') {
+                const hw = Math.max(10, w / 2);
+                const hh = Math.max(10, h / 2);
+                const a = Math.max(6, hw * 0.26);
+                const b = Math.max(6, hh * 0.45);
+                const tMax = Math.min(Math.acosh(Math.max(1.02, hw / a)), Math.asinh(Math.max(0.15, hh / b)));
+                const steps = 32;
+                for (let i = 0; i <= steps; i++) {
+                    const t = -tMax + (2 * tMax * i) / steps;
+                    const px = cx + a * Math.cosh(t);
+                    const py = cy + b * Math.sinh(t);
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                for (let i = 0; i <= steps; i++) {
+                    const t = -tMax + (2 * tMax * i) / steps;
+                    const px = cx - a * Math.cosh(t);
+                    const py = cy + b * Math.sinh(t);
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+            } else if (shape === 'oxy') {
+                const head = Math.max(10, lw * 3.2);
+                ctx.moveTo(minX, cy); ctx.lineTo(maxX, cy);
+                ctx.moveTo(maxX, cy); ctx.lineTo(maxX - head, cy - head * 0.45);
+                ctx.moveTo(maxX, cy); ctx.lineTo(maxX - head, cy + head * 0.45);
+
+                ctx.moveTo(cx, maxY); ctx.lineTo(cx, minY);
+                ctx.moveTo(cx, minY); ctx.lineTo(cx - head * 0.45, minY + head);
+                ctx.moveTo(cx, minY); ctx.lineTo(cx + head * 0.45, minY + head);
+
+                const tick = 28;
+                for (let x = cx + tick; x < maxX - 14; x += tick) { ctx.moveTo(x, cy - 4); ctx.lineTo(x, cy + 4); }
+                for (let x = cx - tick; x > minX + 10; x -= tick) { ctx.moveTo(x, cy - 4); ctx.lineTo(x, cy + 4); }
+                for (let y = cy + tick; y < maxY - 10; y += tick) { ctx.moveTo(cx - 4, y); ctx.lineTo(cx + 4, y); }
+                for (let y = cy - tick; y > minY + 14; y -= tick) { ctx.moveTo(cx - 4, y); ctx.lineTo(cx + 4, y); }
+                ctx.stroke();
+
+                ctx.font = 'italic 700 15px Inter, sans-serif';
+                ctx.fillText('O', cx - 16, cy + 16);
+                ctx.fillText('x', maxX - 12, cy + 18);
+                ctx.fillText('y', cx + 10, minY + 14);
+            } else if (shape === 'oxyz') {
+                const ox = minX + w * 0.38;
+                const oy = minY + h * 0.58;
+                const head = Math.max(10, lw * 3.2);
+
+                ctx.moveTo(ox, oy); ctx.lineTo(ox, minY);
+                ctx.moveTo(ox, minY); ctx.lineTo(ox - head * 0.45, minY + head);
+                ctx.moveTo(ox, minY); ctx.lineTo(ox + head * 0.45, minY + head);
+
+                ctx.moveTo(ox, oy); ctx.lineTo(maxX, oy);
+                ctx.moveTo(maxX, oy); ctx.lineTo(maxX - head, oy - head * 0.45);
+                ctx.moveTo(maxX, oy); ctx.lineTo(maxX - head, oy + head * 0.45);
+
+                ctx.moveTo(ox, oy); ctx.lineTo(minX, maxY);
+                const angX = Math.atan2(maxY - oy, minX - ox);
+                ctx.moveTo(minX, maxY);
+                ctx.lineTo(minX - head * Math.cos(angX - Math.PI / 6), maxY - head * Math.sin(angX - Math.PI / 6));
+                ctx.moveTo(minX, maxY);
+                ctx.lineTo(minX - head * Math.cos(angX + Math.PI / 6), maxY - head * Math.sin(angX + Math.PI / 6));
+                ctx.stroke();
+
+                ctx.font = 'italic 700 15px Inter, sans-serif';
+                ctx.fillText('O', ox - 18, oy - 6);
+                ctx.fillText('z', ox + 10, minY + 14);
+                ctx.fillText('y', maxX - 12, oy + 18);
+                ctx.fillText('x', minX + 12, maxY + 4);
+            } else if (shape === 'cuboid' || shape === 'cube') {
+                let bw = w, bh = h;
+                if (shape === 'cube') {
+                    const side = Math.max(20, Math.min(w, h));
+                    bw = side; bh = side;
+                }
+                const bx0 = minX, by0 = minY;
+                const ox = bw * 0.28;
+                const oy = bh * 0.24;
+                const fw = bw - ox;
+                const fh = bh - oy;
+                const fx = bx0, fy = by0 + oy;
+                const bx = bx0 + ox, by = by0;
+
+                ctx.rect(fx, fy, fw, fh);
+                ctx.moveTo(fx, fy); ctx.lineTo(bx, by);
+                ctx.moveTo(fx + fw, fy); ctx.lineTo(bx + fw, by);
+                ctx.moveTo(fx + fw, fy + fh); ctx.lineTo(bx + fw, by + fh);
+                ctx.moveTo(bx, by); ctx.lineTo(bx + fw, by);
+                ctx.lineTo(bx + fw, by + fh);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.setLineDash([6, 5]);
+                ctx.moveTo(bx, by); ctx.lineTo(bx, by + fh);
+                ctx.moveTo(bx, by + fh); ctx.lineTo(bx + fw, by + fh);
+                ctx.moveTo(fx, fy + fh); ctx.lineTo(bx, by + fh);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else if (shape === 'cylinder') {
+                const rx = Math.max(8, w / 2);
+                const ry = Math.max(4, Math.min(h * 0.16, rx * 0.42));
+                const topY = minY + ry;
+                const botY = Math.max(topY + 4, maxY - ry);
+
+                ctx.ellipse(cx, topY, rx, ry, 0, 0, Math.PI * 2);
+                ctx.moveTo(cx - rx, topY); ctx.lineTo(cx - rx, botY);
+                ctx.moveTo(cx + rx, topY); ctx.lineTo(cx + rx, botY);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.ellipse(cx, botY, rx, ry, 0, 0, Math.PI);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.setLineDash([6, 5]);
+                ctx.ellipse(cx, botY, rx, ry, 0, Math.PI, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        function renderPreviewLayer(cursorPt = null) {
+            const page = getCurrentPage();
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            previewCtx.clearRect(0, 0, dim.w, dim.h);
+
+            if (state.tool === 'select' && state.selectedObjId) {
+                const obj = page.objects.find(o => o.id === state.selectedObjId);
+                if (obj) {
+                    const r = obj.type === 'text' ? getTextBounds(obj) : { x: obj.x, y: obj.y, w: obj.w, h: obj.h };
+                    drawSelectionBox(previewCtx, r, obj.type === 'image');
+                }
+            }
+
+            if (state.lassoPoints.length > 1) {
+                previewCtx.save();
+                previewCtx.strokeStyle = '#2563eb';
+                previewCtx.lineWidth = 1.8;
+                previewCtx.setLineDash([5, 4]);
+                previewCtx.fillStyle = 'rgba(37, 99, 235, 0.08)';
+                previewCtx.beginPath();
+                previewCtx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+                for (let i = 1; i < state.lassoPoints.length; i++) {
+                    previewCtx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+                }
+                previewCtx.closePath();
+                previewCtx.fill();
+                previewCtx.stroke();
+                previewCtx.restore();
+            }
+
+            if (state.lassoBounds && state.selectedStrokeIds.length > 0) {
+                previewCtx.save();
+                previewCtx.strokeStyle = '#2563eb';
+                previewCtx.lineWidth = 2;
+                previewCtx.setLineDash([6, 4]);
+                previewCtx.fillStyle = 'rgba(37, 99, 235, 0.05)';
+                const b = state.lassoBounds;
+                previewCtx.fillRect(b.x, b.y, b.w, b.h);
+                previewCtx.strokeRect(b.x, b.y, b.w, b.h);
+                previewCtx.restore();
+            }
+
+            if (state.tool === 'eraser' && cursorPt) {
+                previewCtx.save();
+                previewCtx.beginPath();
+                previewCtx.arc(cursorPt.x, cursorPt.y, state.eraserSize / 2, 0, Math.PI * 2);
+                previewCtx.strokeStyle = state.eraserMode === 'stroke' ? '#dc2626' : '#ef4444';
+                previewCtx.lineWidth = 1.5;
+                previewCtx.setLineDash([4, 3]);
+                previewCtx.stroke();
+                previewCtx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+                previewCtx.fill();
+                previewCtx.restore();
+            }
+
+            if (state.laserTrail.length > 1) {
+                const now = performance.now();
+                previewCtx.save();
+                previewCtx.lineCap = 'round';
+                for (let i = 1; i < state.laserTrail.length; i++) {
+                    const p0 = state.laserTrail[i - 1];
+                    const p1 = state.laserTrail[i];
+                    const age = (now - p1.t) / 1200;
+                    const alpha = Math.max(0, 1 - age);
+                    if (alpha <= 0) continue;
+                    previewCtx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+                    previewCtx.shadowColor = '#ef4444';
+                    previewCtx.shadowBlur = 12;
+                    previewCtx.lineWidth = 5 * alpha + 1.5;
+                    previewCtx.beginPath();
+                    previewCtx.moveTo(p0.x, p0.y);
+                    previewCtx.lineTo(p1.x, p1.y);
+                    previewCtx.stroke();
+                }
+                const head = state.laserTrail[state.laserTrail.length - 1];
+                if (now - head.t < 200) {
+                    previewCtx.beginPath();
+                    previewCtx.arc(head.x, head.y, 6, 0, Math.PI * 2);
+                    previewCtx.fillStyle = '#ffffff';
+                    previewCtx.shadowColor = '#ef4444';
+                    previewCtx.shadowBlur = 14;
+                    previewCtx.fill();
+                }
+                previewCtx.restore();
+            }
+        }
+
+        function startLaserLoop() {
+            if (state.laserAnimId) return;
+            function loop() {
+                const now = performance.now();
+                state.laserTrail = state.laserTrail.filter(p => now - p.t < 1200);
+                renderPreviewLayer();
+                if (state.laserTrail.length > 0 || (state.isDrawing && state.tool === 'laser')) {
+                    state.laserAnimId = requestAnimationFrame(loop);
+                } else {
+                    state.laserAnimId = null;
+                }
+            }
+            state.laserAnimId = requestAnimationFrame(loop);
+        }
+
+        function drawSelectionBox(ctx, r, showResizeHandles) {
+            ctx.save();
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+            ctx.setLineDash([]);
+
+            if (showResizeHandles) {
+                const corners = [
+                    [r.x, r.y], [r.x + r.w, r.y],
+                    [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]
+                ];
+                corners.forEach(([cx, cy]) => {
+                    ctx.fillStyle = '#2563eb';
+                    ctx.fillRect(cx - 6, cy - 6, 12, 12);
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(cx - 6, cy - 6, 12, 12);
+                });
+            }
+
+            const dx = r.x + r.w / 2, dy = r.y - 16;
+            ctx.beginPath();
+            ctx.arc(dx, dy, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(dx - 4, dy - 4); ctx.lineTo(dx + 4, dy + 4);
+            ctx.moveTo(dx + 4, dy - 4); ctx.lineTo(dx - 4, dy + 4);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // ==================== TỌA ĐỘ & HÌNH HỌC KIỂM TRA CHẠM ====================
+        function getPoint(e) {
+            const rect = previewCanvas.getBoundingClientRect();
+            const dim = getDim(getCurrentPage().orientation);
+            return {
+                x: (e.clientX - rect.left) * (dim.w / rect.width),
+                y: (e.clientY - rect.top) * (dim.h / rect.height),
+                p: e.pressure || 0.5
+            };
+        }
+
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1, dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        }
+
+        function hitTestStroke(s, pt, radius) {
+            if (s.type === 'erase-path') return false;
+            if (s.type === 'path' && s.points) {
+                for (let i = 0; i < s.points.length; i++) {
+                    if (Math.hypot(pt.x - s.points[i].x, pt.y - s.points[i].y) <= radius + s.width / 2) return true;
+                }
+            } else if (s.type === 'shape') {
+                const minX = Math.min(s.x1, s.x2) - radius, maxX = Math.max(s.x1, s.x2) + radius;
+                const minY = Math.min(s.y1, s.y2) - radius, maxY = Math.max(s.y1, s.y2) + radius;
+                if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) return false;
+                if (s.shape === 'line' || s.shape === 'arrow') {
+                    return distToSegment(pt.x, pt.y, s.x1, s.y1, s.x2, s.y2) <= radius + s.width;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        function eraseStrokesAt(pt) {
+            const page = getCurrentPage();
+            if (!page) return;
+            const radius = state.eraserSize / 2;
+            const before = page.strokes.length;
+            page.strokes = page.strokes.filter(s => !hitTestStroke(s, pt, radius));
+            if (page.strokes.length !== before) {
+                renderInkLayer();
+            }
+        }
+
+        function pointInPolygon(pt, poly) {
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, yi = poly[i].y;
+                const xj = poly[j].x, yj = poly[j].y;
+                const intersect = ((yi > pt.y) !== (yj > pt.y)) && (pt.x < (xj - xi) * (pt.y - yi) / ((yj - yi) || 0.0001) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function getStrokeCenter(s) {
+            if (s.type === 'path' && s.points.length) {
+                let sx = 0, sy = 0;
+                s.points.forEach(p => { sx += p.x; sy += p.y; });
+                return { x: sx / s.points.length, y: sy / s.points.length };
+            }
+            if (s.type === 'shape') return { x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 };
+            return null;
+        }
+
+        function computeStrokesBounds(strokes) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            strokes.forEach(s => {
+                if (s.type === 'path') {
+                    s.points.forEach(p => {
+                        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+                        if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+                    });
+                } else if (s.type === 'shape') {
+                    minX = Math.min(minX, s.x1, s.x2); maxX = Math.max(maxX, s.x1, s.x2);
+                    minY = Math.min(minY, s.y1, s.y2); maxY = Math.max(maxY, s.y1, s.y2);
+                }
+            });
+            if (!isFinite(minX)) return null;
+            return { x: minX - 8, y: minY - 8, w: maxX - minX + 16, h: maxY - minY + 16 };
+        }
+
+        function updateLassoToolbar() {
+            const bar = document.getElementById('opt-lasso-actions');
+            if (state.selectedStrokeIds.length > 0) {
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+            } else {
+                bar.classList.add('hidden');
+                bar.classList.remove('flex');
+            }
+        }
+
+        // ==================== CHÈN VĂN BẢN INLINE ====================
+        const inlineTextBox = document.getElementById('inline-text-box');
+        const inlineTextInput = document.getElementById('inline-text-input');
+
+        function openInlineTextAt(pt) {
+            commitInlineText();
+            state.editingTextPos = pt;
+            const page = getCurrentPage();
+            const dim = getDim(page.orientation);
+            const rect = previewCanvas.getBoundingClientRect();
+            const scaleX = rect.width / dim.w;
+            const scaleY = rect.height / dim.h;
+
+            inlineTextBox.style.left = `${pt.x * scaleX}px`;
+            inlineTextBox.style.top = `${pt.y * scaleY}px`;
+            inlineTextInput.style.color = state.penColor;
+            inlineTextInput.style.fontSize = `${Math.max(14, Math.round((16 + state.strokeWidth * 1.5) * state.zoom))}px`;
+            inlineTextInput.value = '';
+            inlineTextBox.classList.remove('hidden');
+            setTimeout(() => inlineTextInput.focus(), 10);
+        }
+
+        function commitInlineText() {
+            if (!state.editingTextPos || inlineTextBox.classList.contains('hidden')) return;
+            const text = inlineTextInput.value.trim();
+            const pos = state.editingTextPos;
+            state.editingTextPos = null;
+            inlineTextBox.classList.add('hidden');
+            inlineTextInput.value = '';
+
+            if (text) {
+                const page = getCurrentPage();
+                if (!page) return;
+                page.objects.push({
+                    id: uid('txt'),
+                    type: 'text',
+                    text,
+                    x: pos.x,
+                    y: pos.y,
+                    color: state.penColor,
+                    fontSize: Math.round(16 + state.strokeWidth * 1.5)
+                });
+                renderObjLayer();
+                pushHistory();
+            }
+        }
+
+        inlineTextInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                state.editingTextPos = null;
+                inlineTextBox.classList.add('hidden');
+                inlineTextInput.value = '';
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                commitInlineText();
+            }
+        });
+        inlineTextInput.addEventListener('blur', commitInlineText);
+
+        // ==================== CHÈN ẢNH & DÁN ẢNH (CTRL+V) ====================
+        function insertImageToPage(src) {
+            loadImageCached(src).then((img) => {
+                if (!img) return;
+                const page = getCurrentPage();
+                if (!page) return;
+                const dim = getDim(page.orientation);
+                const maxW = dim.w * 0.65;
+                const maxH = dim.h * 0.55;
+                const ratio = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+                const w = img.naturalWidth * ratio;
+                const h = img.naturalHeight * ratio;
+                const obj = {
+                    id: uid('img'),
+                    type: 'image',
+                    src,
+                    x: (dim.w - w) / 2,
+                    y: (dim.h - h) / 2,
+                    w,
+                    h
+                };
+                page.objects.push(obj);
+                state.selectedObjId = obj.id;
+                setTool('select');
+                renderObjLayer().then(() => renderPreviewLayer());
+                pushHistory();
+                showToast('Đã chèn ảnh! Kéo để di chuyển/thu phóng, chọn Bút để viết đè.', 'success');
+            });
+        }
+
+        document.getElementById('btn-insert-image').addEventListener('click', () => {
+            document.getElementById('input-image-file').click();
+        });
+        document.getElementById('input-image-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => insertImageToPage(ev.target.result);
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+        window.addEventListener('paste', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.indexOf('image') !== -1) {
+                    const blob = item.getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = (ev) => insertImageToPage(ev.target.result);
+                    reader.readAsDataURL(blob);
+                    e.preventDefault();
+                    break;
+                }
+            }
+        });
+
+        // ==================== SỰ KIỆN POINTER TRÊN CANVAS ====================
+        previewCanvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            if (state.palmRejection && e.pointerType === 'touch') return;
+
+            previewCanvas.setPointerCapture(e.pointerId);
+            state.activePointerId = e.pointerId;
+            const pt = getPoint(e);
+            const page = getCurrentPage();
+
+            if (state.tool === 'text') {
+                openInlineTextAt(pt);
+                return;
+            }
+
+            if (state.tool === 'laser') {
+                state.isDrawing = true;
+                state.laserTrail.push({ x: pt.x, y: pt.y, t: performance.now() });
+                startLaserLoop();
+                return;
+            }
+
+            if (state.tool === 'select') {
+                if (state.lassoBounds && state.selectedStrokeIds.length > 0) {
+                    const b = state.lassoBounds;
+                    if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+                        state.isDraggingLasso = true;
+                        state.lassoDragLast = pt;
+                        return;
+                    }
+                }
+
+                if (state.selectedObjId) {
+                    const sel = page.objects.find(o => o.id === state.selectedObjId);
+                    if (sel) {
+                        const r = sel.type === 'text' ? getTextBounds(sel) : { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
+                        if (Math.hypot(pt.x - (r.x + r.w / 2), pt.y - (r.y - 16)) <= 14) {
+                            page.objects = page.objects.filter(o => o.id !== sel.id);
+                            state.selectedObjId = null;
+                            renderObjLayer();
+                            renderPreviewLayer();
+                            pushHistory();
+                            return;
+                        }
+                        if (sel.type === 'image') {
+                            const handles = [
+                                { mode: 'resize-tl', x: r.x, y: r.y },
+                                { mode: 'resize-tr', x: r.x + r.w, y: r.y },
+                                { mode: 'resize-bl', x: r.x, y: r.y + r.h },
+                                { mode: 'resize-br', x: r.x + r.w, y: r.y + r.h }
+                            ];
+                            for (const h of handles) {
+                                if (Math.hypot(pt.x - h.x, pt.y - h.y) <= 14) {
+                                    state.objDragMode = h.mode;
+                                    state.objDragStart = pt;
+                                    state.objInitRect = { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                let hitObj = null;
+                for (let i = page.objects.length - 1; i >= 0; i--) {
+                    const o = page.objects[i];
+                    const r = o.type === 'text' ? getTextBounds(o) : { x: o.x, y: o.y, w: o.w, h: o.h };
+                    if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+                        hitObj = o; break;
+                    }
+                }
+                if (hitObj) {
+                    state.selectedObjId = hitObj.id;
+                    state.selectedStrokeIds = [];
+                    state.lassoBounds = null;
+                    updateLassoToolbar();
+                    state.objDragMode = 'move';
+                    state.objDragStart = pt;
+                    state.objInitRect = { x: hitObj.x, y: hitObj.y };
+                    renderPreviewLayer();
+                    return;
+                }
+
+                state.selectedObjId = null;
+                state.selectedStrokeIds = [];
+                state.lassoBounds = null;
+                updateLassoToolbar();
+                state.isDrawing = true;
+                state.lassoPoints = [pt];
+                renderPreviewLayer();
+                return;
+            }
+
+            if (state.tool === 'eraser' && state.eraserMode === 'stroke') {
+                state.isDrawing = true;
+                eraseStrokesAt(pt);
+                renderPreviewLayer(pt);
+                return;
+            }
+
+            if (state.tool === 'shape') {
+                state.isDrawing = true;
+                state.shapeStart = pt;
+                return;
+            }
+
+            state.isDrawing = true;
+            if (state.tool === 'eraser') {
+                state.currentStroke = { id: uid('er'), type: 'erase-path', width: state.eraserSize, points: [pt] };
+            } else if (state.tool === 'highlighter') {
+                state.currentStroke = { id: uid('hl'), type: 'path', tool: 'highlighter', mode: 'smooth', color: state.hlColor, width: Math.max(18, state.strokeWidth * 4), points: [pt] };
+            } else {
+                state.currentStroke = { id: uid('st'), type: 'path', tool: 'pen', mode: state.penMode, color: state.penColor, width: state.strokeWidth, points: [pt] };
+            }
+            page.strokes.push(state.currentStroke);
+            renderInkLayer();
+            if (state.tool === 'eraser') renderPreviewLayer(pt);
+        });
+
+        previewCanvas.addEventListener('pointermove', (e) => {
+            if (state.palmRejection && e.pointerType === 'touch') return;
+            const pt = getPoint(e);
+            const page = getCurrentPage();
+
+            if (state.tool === 'eraser' && !state.isDrawing) {
+                renderPreviewLayer(pt);
+                return;
+            }
+
+            if (state.tool === 'select' && state.objDragMode && state.selectedObjId) {
+                const sel = page.objects.find(o => o.id === state.selectedObjId);
+                if (!sel) return;
+                const dx = pt.x - state.objDragStart.x;
+                const dy = pt.y - state.objDragStart.y;
+                if (state.objDragMode === 'move') {
+                    sel.x = state.objInitRect.x + dx;
+                    sel.y = state.objInitRect.y + dy;
+                } else {
+                    const r = state.objInitRect;
+                    const ratio = r.w / r.h;
+                    let newW = r.w;
+                    if (state.objDragMode === 'resize-br' || state.objDragMode === 'resize-tr') newW = Math.max(40, r.w + dx);
+                    else newW = Math.max(40, r.w - dx);
+                    const newH = newW / ratio;
+                    if (state.objDragMode === 'resize-tl') { sel.x = r.x + (r.w - newW); sel.y = r.y + (r.h - newH); }
+                    else if (state.objDragMode === 'resize-tr') { sel.y = r.y + (r.h - newH); }
+                    else if (state.objDragMode === 'resize-bl') { sel.x = r.x + (r.w - newW); }
+                    sel.w = newW; sel.h = newH;
+                }
+                renderObjLayer();
+                renderPreviewLayer();
+                return;
+            }
+
+            if (state.tool === 'select' && state.isDraggingLasso) {
+                const dx = pt.x - state.lassoDragLast.x;
+                const dy = pt.y - state.lassoDragLast.y;
+                state.lassoDragLast = pt;
+                page.strokes.forEach(s => {
+                    if (!state.selectedStrokeIds.includes(s.id)) return;
+                    if (s.type === 'path') s.points.forEach(p => { p.x += dx; p.y += dy; });
+                    else if (s.type === 'shape') { s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; }
+                });
+                state.lassoBounds.x += dx;
+                state.lassoBounds.y += dy;
+                renderInkLayer();
+                renderPreviewLayer();
+                return;
+            }
+
+            if (!state.isDrawing || e.pointerId !== state.activePointerId) return;
+
+            if (state.tool === 'laser') {
+                state.laserTrail.push({ x: pt.x, y: pt.y, t: performance.now() });
+                return;
+            }
+
+            if (state.tool === 'select') {
+                state.lassoPoints.push(pt);
+                renderPreviewLayer();
+                return;
+            }
+
+            if (state.tool === 'eraser' && state.eraserMode === 'stroke') {
+                eraseStrokesAt(pt);
+                renderPreviewLayer(pt);
+                return;
+            }
+
+            if (state.tool === 'shape' && state.shapeStart) {
+                const { x2, y2 } = adjustShapeEnd(state.shapeStart, pt, e.shiftKey, state.shapeType);
+                renderPreviewLayer();
+                previewCtx.save();
+                previewCtx.strokeStyle = state.penColor;
+                previewCtx.fillStyle = state.penColor;
+                previewCtx.lineWidth = state.strokeWidth;
+                previewCtx.lineCap = 'round';
+                previewCtx.lineJoin = 'round';
+                drawGeometryShape(previewCtx, state.shapeType, state.shapeStart.x, state.shapeStart.y, x2, y2, state.strokeWidth);
+                previewCtx.restore();
+                return;
+            }
+
+            if (state.currentStroke) {
+                const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+                for (const ev of events) {
+                    state.currentStroke.points.push(getPoint(ev));
+                }
+                renderInkLayer();
+                if (state.tool === 'eraser') renderPreviewLayer(pt);
+            }
+        });
+
+        function finishPointer(e) {
+            const page = getCurrentPage();
+            if (state.tool === 'select') {
+                if (state.objDragMode) {
+                    state.objDragMode = null;
+                    pushHistory();
+                    return;
+                }
+                if (state.isDraggingLasso) {
+                    state.isDraggingLasso = false;
+                    pushHistory();
+                    return;
+                }
+                if (state.isDrawing && state.lassoPoints.length > 3) {
+                    const selected = [];
+                    page.strokes.forEach(s => {
+                        const c = getStrokeCenter(s);
+                        if (c && pointInPolygon(c, state.lassoPoints)) selected.push(s);
+                    });
+                    state.selectedStrokeIds = selected.map(s => s.id);
+                    state.lassoBounds = computeStrokesBounds(selected);
+                    updateLassoToolbar();
+                }
+                state.isDrawing = false;
+                state.lassoPoints = [];
+                renderPreviewLayer();
+                return;
+            }
+
+            if (!state.isDrawing || e.pointerId !== state.activePointerId) return;
+            state.isDrawing = false;
+            state.activePointerId = null;
+
+            if (state.tool === 'laser') return;
+
+            if (state.tool === 'shape' && state.shapeStart) {
+                const pt = getPoint(e);
+                const { x2, y2 } = adjustShapeEnd(state.shapeStart, pt, e.shiftKey, state.shapeType);
+                if (Math.hypot(x2 - state.shapeStart.x, y2 - state.shapeStart.y) > 4) {
+                    page.strokes.push({
+                        id: uid('sh'), type: 'shape', shape: state.shapeType,
+                        color: state.penColor, width: state.strokeWidth,
+                        x1: state.shapeStart.x, y1: state.shapeStart.y, x2, y2
+                    });
+                    renderInkLayer();
+                    pushHistory();
+                }
+                state.shapeStart = null;
+                renderPreviewLayer();
+                return;
+            }
+
+            if (state.currentStroke) {
+                state.currentStroke = null;
+                pushHistory();
+            } else if (state.tool === 'eraser' && state.eraserMode === 'stroke') {
+                pushHistory();
+            }
+        }
+
+        previewCanvas.addEventListener('pointerup', finishPointer);
+        previewCanvas.addEventListener('pointercancel', finishPointer);
+        previewCanvas.addEventListener('pointerleave', () => {
+            if (state.tool === 'eraser' && !state.isDrawing) renderPreviewLayer(null);
+        });
+
+        // ==================== NHẬP FILE PDF ====================
+        function triggerOpenPdf() {
+            closeAllDropdowns();
+            document.getElementById('input-pdf-file').click();
+        }
+        document.getElementById('btn-quick-open-pdf').addEventListener('click', triggerOpenPdf);
+        document.getElementById('menu-import-pdf').addEventListener('click', triggerOpenPdf);
+
+        document.getElementById('input-pdf-file').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            e.target.value = '';
+            try {
+                const buf = await file.arrayBuffer();
+                const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+                state.pendingPdfDoc = doc;
+                state.pendingPdfName = file.name.replace(/\.pdf$/i, '');
+                document.getElementById('import-pdf-name').textContent = file.name;
+                document.getElementById('import-pdf-total').textContent = doc.numPages;
+                document.getElementById('import-pdf-range').value = '';
+                document.getElementById('import-pdf-progress').classList.add('hidden');
+                document.getElementById('btn-confirm-import-pdf').disabled = false;
+                document.getElementById('modal-import-pdf').classList.remove('hidden');
+            } catch (err) {
+                console.error(err);
+                showToast('Không thể đọc file PDF này!', 'error');
+            }
+        });
+
+        document.querySelectorAll('input[name="pdf-mode"]').forEach(r => {
+            r.addEventListener('change', (e) => {
+                document.getElementById('import-pdf-custom-wrap').classList.toggle('hidden', e.target.value !== 'custom');
+            });
+        });
+
+        function parseRangeString(str, max) {
+            const set = new Set();
+            (str || '').split(',').forEach(part => {
+                const t = part.trim();
+                if (!t) return;
+                if (t.includes('-')) {
+                    const [a, b] = t.split('-').map(n => parseInt(n.trim(), 10));
+                    if (!isNaN(a) && !isNaN(b)) {
+                        for (let i = Math.max(1, Math.min(a, b)); i <= Math.min(max, Math.max(a, b)); i++) set.add(i);
+                    }
+                } else {
+                    const n = parseInt(t, 10);
+                    if (!isNaN(n) && n >= 1 && n <= max) set.add(n);
+                }
+            });
+            return Array.from(set).sort((a, b) => a - b);
+        }
+
+        document.getElementById('btn-confirm-import-pdf').addEventListener('click', async () => {
+            if (!state.pendingPdfDoc) return;
+            const doc = state.pendingPdfDoc;
+            const mode = document.querySelector('input[name="pdf-mode"]:checked').value;
+            const target = document.querySelector('input[name="pdf-target"]:checked').value;
+
+            let pageNums = [];
+            if (mode === 'all') {
+                for (let i = 1; i <= doc.numPages; i++) pageNums.push(i);
+            } else {
+                pageNums = parseRangeString(document.getElementById('import-pdf-range').value, doc.numPages);
+            }
+            if (pageNums.length === 0) {
+                showToast('Vui lòng nhập số trang hợp lệ (VD: 1, 3, 5-8)!', 'warning');
+                return;
+            }
+
+            const progWrap = document.getElementById('import-pdf-progress');
+            const bar = document.getElementById('import-pdf-bar');
+            const pctEl = document.getElementById('import-pdf-pct');
+            const statusEl = document.getElementById('import-pdf-status');
+            const btn = document.getElementById('btn-confirm-import-pdf');
+            progWrap.classList.remove('hidden');
+            btn.disabled = true;
+
+            const newPages = [];
+            try {
+                for (let i = 0; i < pageNums.length; i++) {
+                    const pNum = pageNums[i];
+                    const pct = Math.round(((i + 1) / pageNums.length) * 100);
+                    statusEl.textContent = `Đang nạp trang ${pNum} (${i + 1}/${pageNums.length})...`;
+                    bar.style.width = `${pct}%`;
+                    pctEl.textContent = `${pct}%`;
+
+                    const pdfPage = await doc.getPage(pNum);
+                    const baseVp = pdfPage.getViewport({ scale: 1 });
+                    const orient = baseVp.width > baseVp.height ? 'landscape' : 'portrait';
+                    const dim = getDim(orient);
+                    const scale = Math.min((dim.w * 2) / baseVp.width, (dim.h * 2) / baseVp.height);
+                    const vp = pdfPage.getViewport({ scale });
+
+                    const tmp = document.createElement('canvas');
+                    tmp.width = dim.w * 2;
+                    tmp.height = dim.h * 2;
+                    const tCtx = tmp.getContext('2d');
+                    tCtx.fillStyle = '#ffffff';
+                    tCtx.fillRect(0, 0, tmp.width, tmp.height);
+                    tCtx.save();
+                    tCtx.translate((tmp.width - vp.width) / 2, (tmp.height - vp.height) / 2);
+                    await pdfPage.render({ canvasContext: tCtx, viewport: vp }).promise;
+                    tCtx.restore();
+
+                    const dataUrl = tmp.toDataURL('image/jpeg', 0.9);
+                    newPages.push(createBlankPage('blank', orient, dataUrl));
+                }
+
+                if (target === 'new') {
+                    const nb = createNewNotebook(state.pendingPdfName, newPages);
+                    await dbSaveNotebook(nb);
+                    loadNotebook(nb, 0);
+                } else {
+                    const insertIdx = state.currentNb.pages.length;
+                    state.currentNb.pages.push(...newPages);
+                    state.pageIdx = insertIdx;
+                    await loadCurrentPage();
+                    scheduleAutoSave();
+                }
+
+                document.getElementById('modal-import-pdf').classList.add('hidden');
+                state.pendingPdfDoc = null;
+                showToast(`Đã nạp thành công ${newPages.length} trang PDF!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Có lỗi khi nạp PDF.', 'error');
+                btn.disabled = false;
+            }
+        });
+
+        // ==================== XUẤT PDF CHUYÊN NGHIỆP & PNG ====================
+        async function renderPageToFlatCanvas(page, scale = 2) {
+            const dim = getDim(page.orientation);
+            const c = document.createElement('canvas');
+            c.width = dim.w * scale;
+            c.height = dim.h * scale;
+            const ctx = c.getContext('2d');
+            ctx.scale(scale, scale);
+
+            ctx.globalCompositeOperation = 'source-over';
+            await renderBgLayer(ctx, page);
+
+            ctx.globalCompositeOperation = 'source-over';
+            await renderObjLayer(ctx, page, false);
+
+            const inkTmp = document.createElement('canvas');
+            inkTmp.width = dim.w * scale;
+            inkTmp.height = dim.h * scale;
+            const iCtx = inkTmp.getContext('2d');
+            iCtx.scale(scale, scale);
+            renderInkLayer(iCtx, page);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(inkTmp, 0, 0, dim.w, dim.h);
+            return c;
+        }
+
+        function openExportPdfModal() {
+            const total = state.currentNb.pages.length;
+            document.getElementById('export-pdf-filename').value = sanitizeFilename(state.currentNb.title) + '.pdf';
+            document.getElementById('export-total-pages').textContent = total;
+            document.getElementById('export-current-page').textContent = state.pageIdx + 1;
+            document.getElementById('export-pdf-status').classList.add('hidden');
+            document.getElementById('btn-confirm-export-pdf').disabled = false;
+
+            const cbWrap = document.getElementById('export-page-checkboxes');
+            cbWrap.innerHTML = '';
+            for (let i = 1; i <= total; i++) {
+                const lbl = document.createElement('label');
+                lbl.className = 'inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-slate-200 text-xs cursor-pointer';
+                lbl.innerHTML = `<input type="checkbox" value="${i}" checked class="export-pg-cb accent-blue-600"><span>T${i}</span>`;
+                cbWrap.appendChild(lbl);
+            }
+            document.getElementById('modal-export-pdf').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-quick-export-pdf').addEventListener('click', openExportPdfModal);
+        document.getElementById('menu-export-pdf').addEventListener('click', () => { closeAllDropdowns(); openExportPdfModal(); });
+
+        document.querySelectorAll('input[name="export-scope"]').forEach(r => {
+            r.addEventListener('change', (e) => {
+                document.getElementById('export-custom-wrap').classList.toggle('hidden', e.target.value !== 'custom');
+            });
+        });
+
+        document.getElementById('btn-confirm-export-pdf').addEventListener('click', async () => {
+            const scope = document.querySelector('input[name="export-scope"]:checked').value;
+            const total = state.currentNb.pages.length;
+            let indices = [];
+            if (scope === 'all') {
+                for (let i = 0; i < total; i++) indices.push(i);
+            } else if (scope === 'current') {
+                indices.push(state.pageIdx);
+            } else {
+                const rangeVal = document.getElementById('export-range-input').value.trim();
+                if (rangeVal) {
+                    indices = parseRangeString(rangeVal, total).map(n => n - 1);
+                } else {
+                    document.querySelectorAll('.export-pg-cb:checked').forEach(cb => indices.push(parseInt(cb.value, 10) - 1));
+                }
+            }
+            if (indices.length === 0) {
+                showToast('Vui lòng chọn ít nhất 1 trang để xuất!', 'warning');
+                return;
+            }
+
+            let fileName = document.getElementById('export-pdf-filename').value.trim() || (sanitizeFilename(state.currentNb.title) + '.pdf');
+            if (!fileName.toLowerCase().endsWith('.pdf')) fileName += '.pdf';
+
+            const statusEl = document.getElementById('export-pdf-status');
+            const btn = document.getElementById('btn-confirm-export-pdf');
+            statusEl.classList.remove('hidden');
+            btn.disabled = true;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                let doc = null;
+                for (let i = 0; i < indices.length; i++) {
+                    const pg = state.currentNb.pages[indices[i]];
+                    const orientCode = pg.orientation === 'landscape' ? 'l' : 'p';
+                    const flat = await renderPageToFlatCanvas(pg, 2);
+                    const imgData = flat.toDataURL('image/jpeg', 0.92);
+                    if (i === 0) doc = new jsPDF({ orientation: orientCode, unit: 'mm', format: 'a4' });
+                    else doc.addPage('a4', orientCode);
+                    doc.addImage(imgData, 'JPEG', 0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight());
+                }
+                doc.save(fileName);
+                document.getElementById('modal-export-pdf').classList.add('hidden');
+                showToast(`Đã xuất file "${fileName}" thành công!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi xuất PDF!', 'error');
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('menu-export-png').addEventListener('click', async () => {
+            closeAllDropdowns();
+            const flat = await renderPageToFlatCanvas(getCurrentPage(), 2);
+            const a = document.createElement('a');
+            a.download = `${sanitizeFilename(state.currentNb.title)}_Trang${state.pageIdx + 1}.png`;
+            a.href = flat.toDataURL('image/png');
+            a.click();
+            showToast('Đã xuất ảnh PNG trang hiện tại!', 'success');
+        });
+
+        document.getElementById('menu-save-catpad').addEventListener('click', () => {
+            closeAllDropdowns();
+            const blob = new Blob([JSON.stringify(state.currentNb)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${sanitizeFilename(state.currentNb.title)}.catpad`;
+            a.click();
+            showToast('Đã tải xuống tệp dự phòng .catpad!', 'success');
+        });
+
+        document.getElementById('menu-open-catpad').addEventListener('click', () => {
+            closeAllDropdowns();
+            document.getElementById('input-catpad-file').click();
+        });
+
+        document.getElementById('input-catpad-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (!data.pages || !Array.isArray(data.pages)) throw new Error('Invalid');
+                    data.id = uid('nb');
+                    data.updatedAt = Date.now();
+                    await dbSaveNotebook(data);
+                    loadNotebook(data, 0);
+                    showToast(`Đã mở sổ "${data.title}"!`, 'success');
+                } catch {
+                    showToast('Tệp .catpad không hợp lệ!', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // ==================== THƯ VIỆN SỔ & QUẢN LÝ TRANG ====================
+        async function openLibraryModal() {
+            closeAllDropdowns();
+            const list = await dbGetAllNotebooks();
+            const wrap = document.getElementById('library-list');
+            wrap.innerHTML = '';
+            list.forEach(nb => {
+                const isCur = state.currentNb && nb.id === state.currentNb.id;
+                const d = new Date(nb.updatedAt || Date.now()).toLocaleString('vi-VN');
+                const row = document.createElement('div');
+                row.className = `p-3 rounded-xl border flex items-center justify-between gap-3 ${isCur ? 'border-blue-500 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'}`;
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1 cursor-pointer open-nb-area">
+                        <div class="font-bold text-sm text-slate-800 truncate">${nb.title} ${isCur ? '<span class="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded ml-1">Đang mở</span>' : ''}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${nb.pages.length} trang • Cập nhật: ${d}</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="btn-dup px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Nhân bản</button>
+                        <button class="btn-ren px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Đổi tên</button>
+                        <button class="btn-del px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-50 hover:bg-red-100 text-red-600">Xóa</button>
+                    </div>
+                `;
+                row.querySelector('.open-nb-area').addEventListener('click', () => {
+                    loadNotebook(nb, 0);
+                    document.getElementById('modal-library').classList.add('hidden');
+                });
+                row.querySelector('.btn-dup').addEventListener('click', async () => {
+                    const copy = JSON.parse(JSON.stringify(nb));
+                    copy.id = uid('nb');
+                    copy.title = nb.title + ' (Bản sao)';
+                    await dbSaveNotebook(copy);
+                    openLibraryModal();
+                    showToast('Đã nhân bản sổ tay!', 'success');
+                });
+                row.querySelector('.btn-ren').addEventListener('click', () => {
+                    openDialog({
+                        title: 'Đổi tên sổ tay', isPrompt: true, defaultVal: nb.title,
+                        onOk: async (val) => {
+                            if (!val.trim()) return;
+                            nb.title = val.trim();
+                            await dbSaveNotebook(nb);
+                            if (isCur) { state.currentNb.title = nb.title; document.getElementById('notebook-title-input').value = nb.title; }
+                            openLibraryModal();
+                        }
+                    });
+                });
+                row.querySelector('.btn-del').addEventListener('click', () => {
+                    openDialog({
+                        title: 'Xóa sổ tay?', msg: `Bạn chắc chắn muốn xóa sổ "${nb.title}"?`, danger: true,
+                        onOk: async () => {
+                            await dbDeleteNotebook(nb.id);
+                            if (isCur) {
+                                const rem = await dbGetAllNotebooks();
+                                if (rem.length) loadNotebook(rem[0], 0);
+                                else { const fresh = createNewNotebook(); await dbSaveNotebook(fresh); loadNotebook(fresh, 0); }
+                            }
+                            openLibraryModal();
+                            showToast('Đã xóa sổ tay.', 'info');
+                        }
+                    });
+                });
+                wrap.appendChild(row);
+            });
+            document.getElementById('modal-library').classList.remove('hidden');
+        }
+
+        document.getElementById('menu-library').addEventListener('click', openLibraryModal);
+
+        // ==================== GIAO DIỆN NHẬT KÝ MỞ FILE (7 NGÀY) ====================
+        function formatJournalDayLabel(ts) {
+            const todayKey = getDateKey(Date.now());
+            const yestKey = getDateKey(Date.now() - 86400000);
+            const key = getDateKey(ts);
+            const timeStr = new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            if (key === todayKey) return `Hôm nay, ${timeStr}`;
+            if (key === yestKey) return `Hôm qua, ${timeStr}`;
+            return new Date(ts).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        async function openJournalModal() {
+            closeAllDropdowns();
+            await pruneExpiredJournal();
+            const entries = await dbGetAllJournal();
+            const wrap = document.getElementById('journal-list');
+            wrap.innerHTML = '';
+
+            if (entries.length === 0) {
+                wrap.innerHTML = '<div class="text-center py-10 text-sm text-slate-400">Chưa có bản ghi nào trong Nhật ký 7 ngày gần nhất.</div>';
+            } else {
+                const now = Date.now();
+                entries.forEach(entry => {
+                    const daysLeft = Math.max(1, Math.ceil((JOURNAL_MAX_AGE_MS - (now - (entry.savedAt || now))) / 86400000));
+                    const isCurrent = state.currentNb && entry.notebookId === state.currentNb.id && !entry.isManual && getDateKey(entry.savedAt) === getDateKey(now);
+                    const row = document.createElement('div');
+                    row.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${isCurrent ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50'}`;
+                    row.innerHTML = `
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-sm text-slate-800 truncate">${entry.title}</span>
+                                ${entry.isManual ? '<span class="text-[10px] bg-amber-100 text-amber-800 font-semibold px-1.5 py-0.5 rounded">Mốc lưu tay</span>' : '<span class="text-[10px] bg-emerald-100 text-emerald-700 font-semibold px-1.5 py-0.5 rounded">Tự động lưu</span>'}
+                                ${isCurrent ? '<span class="text-[10px] bg-indigo-600 text-white font-semibold px-1.5 py-0.5 rounded">Đang mở</span>' : ''}
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+                                <span>🕒 ${formatJournalDayLabel(entry.savedAt)}</span>
+                                <span>•</span>
+                                <span>${entry.pageCount || 1} trang (đang ở Trang ${(entry.pageIdx || 0) + 1})</span>
+                                <span>•</span>
+                                <span class="text-indigo-600 font-medium">Giữ thêm ${daysLeft} ngày</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button class="btn-restore px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Mở lại</button>
+                            <button class="btn-del-j p-1.5 rounded-lg text-xs font-medium bg-red-50 hover:bg-red-100 text-red-600 transition" title="Xóa khỏi nhật ký">✕</button>
+                        </div>
+                    `;
+                    row.querySelector('.btn-restore').addEventListener('click', async () => {
+                        const restored = JSON.parse(JSON.stringify(entry.snapshot));
+                        await dbSaveNotebook(restored);
+                        loadNotebook(restored, entry.pageIdx || 0);
+                        document.getElementById('modal-journal').classList.add('hidden');
+                        showToast(`Đã mở lại "${restored.title}" từ Nhật ký!`, 'success');
+                    });
+                    row.querySelector('.btn-del-j').addEventListener('click', async () => {
+                        await dbDeleteJournalEntry(entry.id);
+                        openJournalModal();
+                    });
+                    wrap.appendChild(row);
+                });
+            }
+
+            document.getElementById('modal-journal').classList.remove('hidden');
+        }
+
+        document.getElementById('menu-journal').addEventListener('click', openJournalModal);
+        document.getElementById('btn-quick-journal').addEventListener('click', openJournalModal);
+        document.getElementById('btn-journal-snapshot').addEventListener('click', async () => {
+            if (!state.currentNb) return;
+            await dbSaveNotebook(state.currentNb);
+            await recordJournalSession(state.currentNb, state.pageIdx, true);
+            openJournalModal();
+            showToast('Đã tạo mốc lưu trong Nhật ký 7 ngày!', 'success');
+        });
+
+        async function createAndLoadNewNb() {
+            closeAllDropdowns();
+            const nb = createNewNotebook();
+            await dbSaveNotebook(nb);
+            loadNotebook(nb, 0);
+            document.getElementById('modal-library').classList.add('hidden');
+            showToast('Đã tạo sổ mới!', 'success');
+        }
+        document.getElementById('menu-new-nb').addEventListener('click', createAndLoadNewNb);
+        document.getElementById('btn-lib-new').addEventListener('click', createAndLoadNewNb);
+
+        document.getElementById('menu-rename-nb').addEventListener('click', () => {
+            closeAllDropdowns();
+            const inp = document.getElementById('notebook-title-input');
+            inp.focus(); inp.select();
+        });
+
+        document.getElementById('notebook-title-input').addEventListener('change', (e) => {
+            if (!state.currentNb) return;
+            state.currentNb.title = e.target.value.trim() || formatNowTitle();
+            e.target.value = state.currentNb.title;
+            scheduleAutoSave();
+        });
+
+        let selectedOverviewIds = new Set();
+
+        function updateOverviewSelectionUI() {
+            const pages = state.currentNb ? state.currentNb.pages : [];
+            const count = selectedOverviewIds.size;
+            const delBtn = document.getElementById('btn-overview-delete-selected');
+            const selAllBtn = document.getElementById('btn-overview-select-all');
+            delBtn.textContent = `Xóa đã chọn (${count})`;
+            delBtn.disabled = count === 0;
+            selAllBtn.textContent = (count > 0 && count === pages.length) ? 'Bỏ chọn tất cả' : 'Chọn tất cả';
+        }
+
+        async function openPageOverviewModal(preselectCurrent = false) {
+            const pages = state.currentNb.pages;
+            if (preselectCurrent && pages[state.pageIdx]) {
+                selectedOverviewIds = new Set([pages[state.pageIdx].id]);
+            } else {
+                const validIds = new Set(pages.map(p => p.id));
+                selectedOverviewIds = new Set([...selectedOverviewIds].filter(id => validIds.has(id)));
+            }
+
+            document.getElementById('overview-count').textContent = pages.length;
+            const grid = document.getElementById('overview-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < pages.length; i++) {
+                const pg = pages[i];
+                const isSelected = selectedOverviewIds.has(pg.id);
+                const flat = await renderPageToFlatCanvas(pg, 0.35);
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-xl border-2 p-2 flex flex-col gap-2 shadow-sm transition ${isSelected ? 'border-red-500 ring-2 ring-red-200 bg-red-50/20' : (i === state.pageIdx ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-200')}`;
+                card.innerHTML = `
+                    <div class="relative bg-slate-50 rounded-lg overflow-hidden border border-slate-200 cursor-pointer jump-pg flex items-center justify-center min-h-[120px]">
+                        <img src="${flat.toDataURL('image/jpeg', 0.75)}" class="w-full h-auto block">
+                        <span class="absolute top-1.5 left-1.5 bg-slate-900/75 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">Trang ${i + 1}</span>
+                        <label class="absolute top-1.5 right-1.5 bg-white/95 rounded-md p-1 shadow cursor-pointer flex items-center justify-center border border-slate-300 hover:border-red-500" title="Chọn trang này để xóa">
+                            <input type="checkbox" class="overview-pg-cb w-4 h-4 accent-red-600 cursor-pointer" ${isSelected ? 'checked' : ''}>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between gap-1">
+                        <div class="flex gap-1">
+                            <button class="mv-left p-1 rounded bg-slate-100 hover:bg-slate-200 text-xs disabled:opacity-30" ${i === 0 ? 'disabled' : ''} title="Chuyển trái">←</button>
+                            <button class="mv-right p-1 rounded bg-slate-100 hover:bg-slate-200 text-xs disabled:opacity-30" ${i === pages.length - 1 ? 'disabled' : ''} title="Chuyển phải">→</button>
+                        </div>
+                        <div class="flex gap-1">
+                            <button class="dup-pg px-1.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-semibold">Nhân bản</button>
+                            <button class="del-pg px-1.5 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 text-[10px] font-semibold">Xóa</button>
+                        </div>
+                    </div>
+                `;
+
+                const cb = card.querySelector('.overview-pg-cb');
+                cb.addEventListener('click', (ev) => ev.stopPropagation());
+                cb.parentElement.addEventListener('click', (ev) => ev.stopPropagation());
+                cb.addEventListener('change', () => {
+                    if (cb.checked) selectedOverviewIds.add(pg.id);
+                    else selectedOverviewIds.delete(pg.id);
+                    card.className = `bg-white rounded-xl border-2 p-2 flex flex-col gap-2 shadow-sm transition ${cb.checked ? 'border-red-500 ring-2 ring-red-200 bg-red-50/20' : (i === state.pageIdx ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-200')}`;
+                    updateOverviewSelectionUI();
+                });
+
+                card.querySelector('.jump-pg').addEventListener('click', () => {
+                    state.pageIdx = i;
+                    loadCurrentPage();
+                    document.getElementById('modal-pages').classList.add('hidden');
+                });
+                card.querySelector('.mv-left').addEventListener('click', () => {
+                    [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
+                    if (state.pageIdx === i) state.pageIdx = i - 1;
+                    else if (state.pageIdx === i - 1) state.pageIdx = i;
+                    scheduleAutoSave(); openPageOverviewModal(false); updateHeaderPageUI();
+                });
+                card.querySelector('.mv-right').addEventListener('click', () => {
+                    [pages[i + 1], pages[i]] = [pages[i], pages[i + 1]];
+                    if (state.pageIdx === i) state.pageIdx = i + 1;
+                    else if (state.pageIdx === i + 1) state.pageIdx = i;
+                    scheduleAutoSave(); openPageOverviewModal(false); updateHeaderPageUI();
+                });
+                card.querySelector('.dup-pg').addEventListener('click', () => {
+                    const copy = JSON.parse(JSON.stringify(pg));
+                    copy.id = uid('pg');
+                    pages.splice(i + 1, 0, copy);
+                    scheduleAutoSave(); openPageOverviewModal(false); updateHeaderPageUI();
+                });
+                card.querySelector('.del-pg').addEventListener('click', () => {
+                    if (pages.length === 1) { showToast('Không thể xóa trang duy nhất!', 'warning'); return; }
+                    pages.splice(i, 1);
+                    selectedOverviewIds.delete(pg.id);
+                    state.pageIdx = Math.min(state.pageIdx, pages.length - 1);
+                    scheduleAutoSave(); openPageOverviewModal(false); loadCurrentPage();
+                });
+                grid.appendChild(card);
+            }
+            updateOverviewSelectionUI();
+            document.getElementById('modal-pages').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-overview-select-all').addEventListener('click', () => {
+            const pages = state.currentNb.pages;
+            if (selectedOverviewIds.size === pages.length) {
+                selectedOverviewIds.clear();
+            } else {
+                selectedOverviewIds = new Set(pages.map(p => p.id));
+            }
+            openPageOverviewModal(false);
+        });
+
+        document.getElementById('btn-overview-delete-selected').addEventListener('click', () => {
+            const pages = state.currentNb.pages;
+            const count = selectedOverviewIds.size;
+            if (count === 0) return;
+
+            const isDeletingAll = count >= pages.length;
+            const msg = isDeletingAll
+                ? `Bạn đang chọn xóa toàn bộ ${count} trang. Hệ thống sẽ xóa hết và tạo lại 1 trang trắng mới. Bạn có chắc chắn không?`
+                : `Bạn có chắc chắn muốn xóa ${count} trang đã chọn khỏi sổ không?`;
+
+            openDialog({
+                title: `Xóa ${count} trang đã chọn?`,
+                msg,
+                danger: true,
+                onOk: () => {
+                    const curBg = getCurrentPage() ? getCurrentPage().bgType : 'lined';
+                    const curOrient = getCurrentPage() ? getCurrentPage().orientation : 'portrait';
+                    if (isDeletingAll) {
+                        state.currentNb.pages = [createBlankPage(curBg, curOrient)];
+                        state.pageIdx = 0;
+                    } else {
+                        state.currentNb.pages = pages.filter(p => !selectedOverviewIds.has(p.id));
+                        state.pageIdx = Math.min(state.pageIdx, state.currentNb.pages.length - 1);
+                    }
+                    selectedOverviewIds.clear();
+                    scheduleAutoSave();
+                    loadCurrentPage();
+                    openPageOverviewModal(false);
+                    showToast(`Đã xóa ${count} trang thành công!`, 'success');
+                }
+            });
+        });
+
+        document.getElementById('btn-page-overview').addEventListener('click', () => openPageOverviewModal(false));
+        document.getElementById('btn-overview-add').addEventListener('click', () => {
+            const cur = getCurrentPage();
+            state.currentNb.pages.push(createBlankPage(cur.bgType, cur.orientation));
+            scheduleAutoSave(); openPageOverviewModal(false); updateHeaderPageUI();
+        });
+
+        // ==================== ĐIỀU KHIỂN CÔNG CỤ & GIAO DIỆN ====================
+        function closeAllDropdowns() {
+            document.getElementById('notebook-dropdown').classList.add('hidden');
+            document.getElementById('bg-dropdown').classList.add('hidden');
+            document.getElementById('shapes-dropdown').classList.add('hidden');
+        }
+
+        document.getElementById('btn-notebook-menu').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dd = document.getElementById('notebook-dropdown');
+            const isHidden = dd.classList.contains('hidden');
+            closeAllDropdowns();
+            if (isHidden) dd.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-bg-menu').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dd = document.getElementById('bg-dropdown');
+            const isHidden = dd.classList.contains('hidden');
+            closeAllDropdowns();
+            if (isHidden) dd.classList.remove('hidden');
+        });
+
+        document.querySelectorAll('.bg-opt').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const page = getCurrentPage();
+                if (!page) return;
+                page.bgType = btn.dataset.bg;
+                updateBgUI(page.bgType);
+                await renderBgLayer();
+                scheduleAutoSave();
+                closeAllDropdowns();
+            });
+        });
+
+        document.getElementById('btn-apply-bg-all').addEventListener('click', async () => {
+            const cur = getCurrentPage();
+            if (!cur || !state.currentNb) return;
+            state.currentNb.pages.forEach(p => { p.bgType = cur.bgType; });
+            await renderBgLayer();
+            scheduleAutoSave();
+            closeAllDropdowns();
+            showToast(`Đã áp dụng nền "${BG_NAMES[cur.bgType] || cur.bgType}" cho toàn bộ sổ!`, 'success');
+        });
+
+        document.getElementById('btn-toggle-orientation').addEventListener('click', async () => {
+            const page = getCurrentPage();
+            if (!page) return;
+            page.orientation = page.orientation === 'portrait' ? 'landscape' : 'portrait';
+            setupCanvasSize(page.orientation);
+            await renderAllLayers();
+            scheduleAutoSave();
+            showToast(`Đã chuyển sang khổ A4 ${page.orientation === 'landscape' ? 'Ngang' : 'Dọc'}`, 'info');
+        });
+
+        document.getElementById('btn-shapes-menu').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dd = document.getElementById('shapes-dropdown');
+            const isHidden = dd.classList.contains('hidden');
+            closeAllDropdowns();
+            if (isHidden) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 420))}px`;
+                dd.style.top = `${rect.bottom + 6}px`;
+                dd.classList.remove('hidden');
+            }
+        });
+
+        const SHAPE_LABELS = {
+            line: 'Đường thẳng',
+            arrow: 'Mũi tên',
+            circle: 'Đường tròn',
+            ellipse: 'Đường Elip',
+            rect: 'Chữ nhật',
+            triangle: 'Tam giác cân',
+            'right-triangle': 'TG vuông',
+            parallelogram: 'Bình hành',
+            rhombus: 'Hình thoi',
+            oxy: 'Hệ trục Oxy',
+            oxyz: 'Hệ trục Oxyz',
+            parabola: 'Parabol',
+            hyperbola: 'Hypecbol',
+            cuboid: 'Hình hộp CN',
+            cube: 'Lập phương',
+            cylinder: 'Hình trụ'
+        };
+        document.querySelectorAll('.shape-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.shapeType = btn.dataset.shape;
+                document.getElementById('active-shape-label').textContent = SHAPE_LABELS[state.shapeType] || 'Hình học';
+                closeAllDropdowns();
+                setTool('shape');
+            });
+        });
+
+        window.addEventListener('click', closeAllDropdowns);
+
+        // Con trỏ bút có tay cầm & đầu ngòi đổi màu
+        const customPenCursor = document.getElementById('custom-pen-cursor');
+        const penCursorNib = document.getElementById('pen-cursor-nib');
+        const penCursorDot = document.getElementById('pen-cursor-dot');
+
+        function updatePenCursorColor() {
+            const col = state.tool === 'highlighter' ? state.hlColor : state.penColor;
+            if (penCursorNib) penCursorNib.setAttribute('fill', col);
+            if (penCursorDot) penCursorDot.setAttribute('fill', col);
+        }
+
+        function isStylusCursorTool() {
+            return state.tool === 'pen' || state.tool === 'highlighter';
+        }
+
+        previewCanvas.addEventListener('pointermove', (e) => {
+            if (isStylusCursorTool()) {
+                customPenCursor.classList.remove('hidden');
+                customPenCursor.style.transform = `translate3d(${e.clientX - 2}px, ${e.clientY - 50}px, 0)`;
+                customPenCursor.classList.toggle('writing', state.isDrawing);
+            } else {
+                customPenCursor.classList.add('hidden');
+            }
+        });
+        previewCanvas.addEventListener('pointerdown', () => {
+            if (isStylusCursorTool()) customPenCursor.classList.add('writing');
+        });
+        window.addEventListener('pointerup', () => {
+            customPenCursor.classList.remove('writing');
+        });
+        previewCanvas.addEventListener('pointerleave', () => {
+            customPenCursor.classList.add('hidden');
+            customPenCursor.classList.remove('writing');
+        });
+
+        function setTool(toolName) {
+            commitInlineText();
+            state.tool = toolName;
+            if (toolName !== 'select') {
+                state.selectedObjId = null;
+                state.selectedStrokeIds = [];
+                state.lassoBounds = null;
+                updateLassoToolbar();
+            }
+
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            if (toolName === 'shape') {
+                document.getElementById('btn-shapes-menu').classList.add('active');
+            } else {
+                const btn = document.querySelector(`.tool-btn[data-tool="${toolName}"]`);
+                if (btn) btn.classList.add('active');
+            }
+
+            const penGrp = document.getElementById('opt-pen-group');
+            const hlGrp = document.getElementById('opt-highlighter-group');
+            const erGrp = document.getElementById('opt-eraser-group');
+            const penModeGrp = document.getElementById('pen-mode-group');
+
+            penGrp.classList.add('hidden'); penGrp.classList.remove('flex');
+            hlGrp.classList.add('hidden'); hlGrp.classList.remove('flex');
+            erGrp.classList.add('hidden'); erGrp.classList.remove('flex');
+
+            if (toolName === 'highlighter') {
+                hlGrp.classList.remove('hidden'); hlGrp.classList.add('flex');
+            } else if (toolName === 'eraser') {
+                erGrp.classList.remove('hidden'); erGrp.classList.add('flex');
+            } else if (toolName === 'pen' || toolName === 'shape' || toolName === 'text') {
+                penGrp.classList.remove('hidden'); penGrp.classList.add('flex');
+                if (penModeGrp) {
+                    penModeGrp.classList.toggle('hidden', toolName !== 'pen');
+                    penModeGrp.classList.toggle('flex', toolName === 'pen');
+                }
+            }
+
+            if (toolName === 'eraser' || isStylusCursorTool()) previewCanvas.style.cursor = 'none';
+            else if (toolName === 'select') previewCanvas.style.cursor = 'default';
+            else if (toolName === 'text') previewCanvas.style.cursor = 'text';
+            else previewCanvas.style.cursor = 'crosshair';
+
+            if (!isStylusCursorTool()) customPenCursor.classList.add('hidden');
+            updatePenCursorColor();
+            renderPreviewLayer();
+        }
+
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                closeAllDropdowns();
+                setTool(btn.dataset.tool);
+            });
+        });
+
+        function setPenColor(hex) {
+            state.penColor = hex;
+            document.getElementById('custom-color-picker').value = hex;
+            document.querySelectorAll('#pen-colors .pen-dot').forEach(dot => {
+                dot.classList.toggle('active', (dot.dataset.color || '').toLowerCase() === hex.toLowerCase());
+            });
+            updatePenCursorColor();
+        }
+
+        document.querySelectorAll('#pen-colors .pen-dot').forEach(dot => {
+            dot.addEventListener('click', () => setPenColor(dot.dataset.color));
+        });
+        document.getElementById('custom-color-picker').addEventListener('input', (e) => setPenColor(e.target.value));
+
+        document.querySelectorAll('[data-pen-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.penMode = btn.dataset.penMode;
+                document.querySelectorAll('[data-pen-mode]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                showToast(state.penMode === 'smooth' ? 'Chế độ Bút mịn (chống rung, nét mượt)' : 'Chế độ Bút nét (sắc gọn, chuẩn từng chi tiết)', 'info');
+            });
+        });
+
+        document.querySelectorAll('[data-hl-color]').forEach(dot => {
+            dot.addEventListener('click', () => {
+                state.hlColor = dot.dataset.hlColor;
+                document.querySelectorAll('[data-hl-color]').forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                updatePenCursorColor();
+            });
+        });
+
+        document.getElementById('stroke-width-slider').addEventListener('input', (e) => {
+            state.strokeWidth = parseInt(e.target.value, 10);
+            document.getElementById('stroke-width-label').textContent = `${state.strokeWidth}px`;
+        });
+
+        document.querySelectorAll('[data-eraser-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.eraserMode = btn.dataset.eraserMode;
+                document.querySelectorAll('[data-eraser-mode]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        document.querySelectorAll('[data-eraser-size]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.eraserSize = parseInt(btn.dataset.eraserSize, 10);
+                document.querySelectorAll('[data-eraser-size]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        // Hành động cụm Lasso
+        document.getElementById('lasso-recolor-picker').addEventListener('input', (e) => {
+            const page = getCurrentPage();
+            if (!page || state.selectedStrokeIds.length === 0) return;
+            page.strokes.forEach(s => {
+                if (state.selectedStrokeIds.includes(s.id) && s.type !== 'erase-path') s.color = e.target.value;
+            });
+            renderInkLayer();
+            pushHistory();
+        });
+
+        document.getElementById('btn-lasso-delete').addEventListener('click', () => {
+            const page = getCurrentPage();
+            if (!page || state.selectedStrokeIds.length === 0) return;
+            page.strokes = page.strokes.filter(s => !state.selectedStrokeIds.includes(s.id));
+            state.selectedStrokeIds = [];
+            state.lassoBounds = null;
+            updateLassoToolbar();
+            renderInkLayer();
+            renderPreviewLayer();
+            pushHistory();
+        });
+
+        // Palm rejection (Chỉ bút)
+        document.getElementById('btn-palm-rejection').addEventListener('click', (e) => {
+            state.palmRejection = !state.palmRejection;
+            e.currentTarget.classList.toggle('bg-blue-600', state.palmRejection);
+            e.currentTarget.classList.toggle('text-white', state.palmRejection);
+            e.currentTarget.classList.toggle('border-blue-600', state.palmRejection);
+            showToast(state.palmRejection ? 'Đã bật chế độ Chỉ bút (chống chạm tay)' : 'Đã tắt chế độ Chỉ bút', 'info');
+        });
+
+        // Xóa sạch trang
+        document.getElementById('btn-clear-page').addEventListener('click', () => {
+            document.getElementById('modal-clear-page').classList.remove('hidden');
+        });
+        document.getElementById('btn-clear-ink-only').addEventListener('click', () => {
+            const page = getCurrentPage();
+            if (!page) return;
+            page.strokes = [];
+            renderInkLayer();
+            pushHistory();
+            document.getElementById('modal-clear-page').classList.add('hidden');
+            showToast('Đã xóa sạch nét mực & hình vẽ!', 'success');
+        });
+        document.getElementById('btn-clear-all-content').addEventListener('click', async () => {
+            const page = getCurrentPage();
+            if (!page) return;
+            page.strokes = [];
+            page.objects = [];
+            state.selectedObjId = null;
+            state.selectedStrokeIds = [];
+            state.lassoBounds = null;
+            updateLassoToolbar();
+            await renderObjLayer();
+            renderInkLayer();
+            renderPreviewLayer();
+            pushHistory();
+            document.getElementById('modal-clear-page').classList.add('hidden');
+            showToast('Đã xóa sạch mực, ảnh và văn bản!', 'success');
+        });
+
+        // Điều hướng trang & Thêm / Xóa trang
+        document.getElementById('btn-prev-page').addEventListener('click', () => {
+            if (state.pageIdx > 0) { state.pageIdx--; saveLastSessionPointer(); loadCurrentPage(); }
+        });
+        document.getElementById('btn-next-page').addEventListener('click', () => {
+            if (state.pageIdx < state.currentNb.pages.length - 1) { state.pageIdx++; saveLastSessionPointer(); loadCurrentPage(); }
+        });
+        document.getElementById('btn-add-page').addEventListener('click', () => {
+            const cur = getCurrentPage();
+            const newPg = createBlankPage(cur ? cur.bgType : 'lined', cur ? cur.orientation : 'portrait');
+            state.currentNb.pages.splice(state.pageIdx + 1, 0, newPg);
+            state.pageIdx++;
+            loadCurrentPage();
+            scheduleAutoSave();
+            showToast(`Đã thêm Trang ${state.pageIdx + 1}`, 'success');
+        });
+        document.getElementById('btn-delete-page').addEventListener('click', () => {
+            openPageOverviewModal(true);
+        });
+
+        // Undo / Redo / Focus Mode
+        document.getElementById('btn-undo').addEventListener('click', undo);
+        document.getElementById('btn-redo').addEventListener('click', redo);
+
+        function toggleFocusMode() {
+            document.body.classList.toggle('focus-mode');
+        }
+        document.getElementById('btn-focus-mode').addEventListener('click', toggleFocusMode);
+        document.getElementById('btn-exit-focus').addEventListener('click', toggleFocusMode);
+
+        // ==================== THU PHÓNG (CHỈ ZOOM TRANG GIẤY, GIỮ NGUYÊN TIÊU ĐỀ) ====================
+        function applyZoom(anchorClientX = null, anchorClientY = null) {
+            const page = getCurrentPage();
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            const oldW = canvasWrapper.offsetWidth || dim.w;
+            const oldH = canvasWrapper.offsetHeight || dim.h;
+            const rect = canvasWrapper.getBoundingClientRect();
+
+            const newW = Math.round(dim.w * state.zoom);
+            const newH = Math.round(dim.h * state.zoom);
+            canvasWrapper.style.width = `${newW}px`;
+            canvasWrapper.style.height = `${newH}px`;
+            document.getElementById('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
+
+            if (anchorClientX !== null && anchorClientY !== null && oldW > 0 && oldH > 0) {
+                const relX = (anchorClientX - rect.left) / oldW;
+                const relY = (anchorClientY - rect.top) / oldH;
+                const newRect = canvasWrapper.getBoundingClientRect();
+                const targetClientX = newRect.left + relX * newW;
+                const targetClientY = newRect.top + relY * newH;
+                workspace.scrollLeft += (targetClientX - anchorClientX);
+                workspace.scrollTop += (targetClientY - anchorClientY);
+            }
+        }
+
+        function setZoomLevel(nextZoom, anchorX = null, anchorY = null) {
+            state.zoom = Math.max(0.3, Math.min(3.0, Math.round(nextZoom * 100) / 100));
+            applyZoom(anchorX, anchorY);
+        }
+
+        function fitZoomWidth() {
+            const page = getCurrentPage();
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            const availW = Math.max(300, workspace.clientWidth - 40);
+            setZoomLevel(availW / dim.w);
+        }
+
+        function fitZoomPage() {
+            const page = getCurrentPage();
+            if (!page) return;
+            const dim = getDim(page.orientation);
+            const availW = Math.max(300, workspace.clientWidth - 48);
+            const availH = Math.max(300, workspace.clientHeight - 48);
+            setZoomLevel(Math.min(availW / dim.w, availH / dim.h));
+        }
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => setZoomLevel(state.zoom + 0.15));
+        document.getElementById('btn-zoom-out').addEventListener('click', () => setZoomLevel(state.zoom - 0.15));
+        document.getElementById('btn-zoom-width').addEventListener('click', fitZoomWidth);
+        document.getElementById('btn-zoom-fit').addEventListener('click', fitZoomPage);
+
+        document.getElementById('btn-wheel-zoom-toggle').addEventListener('click', (e) => {
+            state.wheelToZoom = !state.wheelToZoom;
+            e.currentTarget.textContent = state.wheelToZoom ? 'Lăn: Zoom' : 'Lăn: Cuộn';
+            e.currentTarget.className = state.wheelToZoom
+                ? 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-600 text-white hover:bg-blue-700 transition mr-0.5'
+                : 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition mr-0.5';
+            showToast(state.wheelToZoom ? 'Lăn chuột trực tiếp để phóng to / thu nhỏ trang giấy' : 'Lăn chuột để cuộn trang (giữ Ctrl + Lăn để Zoom)', 'info');
+        });
+
+        window.addEventListener('wheel', (e) => {
+            const isOverWorkspace = workspace.contains(e.target);
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                const step = e.deltaY < 0 ? 0.1 : -0.1;
+                setZoomLevel(state.zoom + step, e.clientX, e.clientY);
+            } else if (state.wheelToZoom && isOverWorkspace) {
+                e.preventDefault();
+                const step = e.deltaY < 0 ? 0.1 : -0.1;
+                setZoomLevel(state.zoom + step, e.clientX, e.clientY);
+            }
+        }, { passive: false });
+
+        // ==================== PHÍM TẮT ====================
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+                e.preventDefault();
+                if (e.key === '+' || e.key === '=') setZoomLevel(state.zoom + 0.15);
+                else if (e.key === '-') setZoomLevel(state.zoom - 0.15);
+                else fitZoomWidth();
+                return;
+            }
+
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            const k = e.key.toLowerCase();
+
+            if ((e.ctrlKey || e.metaKey) && k === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redo(); else undo();
+            } else if ((e.ctrlKey || e.metaKey) && k === 'y') {
+                e.preventDefault();
+                redo();
+            } else if (k === 'p') setTool('pen');
+            else if (k === 'h') setTool('highlighter');
+            else if (k === 'e') setTool('eraser');
+            else if (k === 's') setTool('select');
+            else if (k === 't') setTool('text');
+            else if (k === 'k') setTool('laser');
+            else if (k === 'l') { state.shapeType = 'line'; document.getElementById('active-shape-label').textContent = 'Đường thẳng'; setTool('shape'); }
+            else if (k === 'c') { state.shapeType = 'circle'; document.getElementById('active-shape-label').textContent = 'Đường tròn'; setTool('shape'); }
+            else if (k === 'f') toggleFocusMode();
+            else if (e.key === 'ArrowLeft' && state.pageIdx > 0) { state.pageIdx--; saveLastSessionPointer(); loadCurrentPage(); }
+            else if (e.key === 'ArrowRight' && state.currentNb && state.pageIdx < state.currentNb.pages.length - 1) { state.pageIdx++; saveLastSessionPointer(); loadCurrentPage(); }
+            else if (e.key === 'Delete' || e.key === 'Backspace') {
+                const page = getCurrentPage();
+                if (!page) return;
+                if (state.selectedObjId) {
+                    page.objects = page.objects.filter(o => o.id !== state.selectedObjId);
+                    state.selectedObjId = null;
+                    renderObjLayer(); renderPreviewLayer(); pushHistory();
+                } else if (state.selectedStrokeIds.length > 0) {
+                    page.strokes = page.strokes.filter(s => !state.selectedStrokeIds.includes(s.id));
+                    state.selectedStrokeIds = []; state.lassoBounds = null;
+                    updateLassoToolbar(); renderInkLayer(); renderPreviewLayer(); pushHistory();
+                }
+            }
+        });
+
+        // ==================== KHỞI TẠO ỨNG DỤNG ====================
+        async function bootstrap() {
+            try {
+                await openDB();
+                await pruneExpiredJournal();
+                const allNbs = await dbGetAllNotebooks();
+
+                let targetNb = null;
+                let targetPageIdx = 0;
+
+                try {
+                    const lastRaw = localStorage.getItem(LAST_SESSION_KEY);
+                    if (lastRaw) {
+                        const last = JSON.parse(lastRaw);
+                        const found = allNbs.find(n => n.id === last.nbId);
+                        if (found) {
+                            targetNb = found;
+                            targetPageIdx = Math.max(0, Math.min(last.pageIdx || 0, found.pages.length - 1));
+                        }
+                    }
+                } catch (_) {}
+
+                if (!targetNb) {
+                    if (allNbs.length > 0) {
+                        targetNb = allNbs[0];
+                    } else {
+                        targetNb = createNewNotebook();
+                        await dbSaveNotebook(targetNb);
+                    }
+                }
+
+                loadNotebook(targetNb, targetPageIdx);
+                fitZoomWidth();
+                setTool('pen');
+            } catch (err) {
+                console.error('Bootstrap error:', err);
+                const fallback = createNewNotebook();
+                loadNotebook(fallback, 0);
+                fitZoomWidth();
+                setTool('pen');
+            }
+        }
+
+        window.addEventListener('load', bootstrap);
+    })();
+    </script>
+</body>
+</html>
