@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -66,6 +66,27 @@
             transform: scale(1.22);
             box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
         }
+        /* Nút khay bút chọn nhanh kiểu Scrble Ink */
+        .preset-slot {
+            position: relative;
+            width: 28px;
+            height: 28px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+            border: 1.5px solid transparent;
+        }
+        .preset-slot:hover {
+            background-color: #f1f5f9;
+            transform: translateY(-1px);
+        }
+        .preset-slot.active {
+            background-color: #eff6ff;
+            border-color: #2563eb;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+        }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
@@ -77,6 +98,7 @@
         body.focus-mode #app-header { display: none; }
         body.focus-mode #sub-toolbar { padding-top: 4px; padding-bottom: 4px; }
         body.focus-mode #btn-exit-focus { display: flex; }
+        body.focus-mode #focus-page-pill { display: flex; }
 
         /* Con trỏ bút có tay cầm & đầu ngòi */
         #custom-pen-cursor {
@@ -160,7 +182,7 @@
             <div class="flex flex-col min-w-0 justify-center">
                 <span class="px-2 text-[10px] sm:text-[11px] font-bold text-blue-600 leading-tight truncate">Bảng viết được tạo bởi thầy Trọng</span>
                 <input type="text" id="notebook-title-input" title="Nhấp để sửa tiêu đề bài giảng trực tiếp"
-                    class="px-2 py-0.5 rounded-md bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-xs sm:text-sm font-semibold text-slate-800 transition w-[150px] sm:w-[230px] md:w-[280px] truncate" />
+                    class="px-2 py-0.5 rounded-md bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-xs sm:text-sm font-semibold text-slate-800 transition w-[150px] sm:w-[220px] md:w-[270px] truncate" />
             </div>
             <span id="save-status-badge" class="hidden xl:inline-flex items-center text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Đã lưu</span>
         </div>
@@ -207,13 +229,16 @@
             </div>
         </div>
 
-        <!-- Phải: Undo/Redo, Focus Mode, Nhật ký, Mở PDF nhanh, Xuất PDF nhanh -->
+        <!-- Phải: Undo/Redo, Dán nhanh, Focus Mode, Nhật ký, Mở PDF, Xuất PDF -->
         <div class="flex items-center gap-1 shrink-0">
             <button id="btn-undo" title="Hoàn tác (Ctrl+Z)" class="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
             </button>
             <button id="btn-redo" title="Làm lại (Ctrl+Y)" class="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+            </button>
+            <button id="btn-quick-paste" title="Dán ảnh nhanh từ Clipboard (hoặc Ctrl+V)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             </button>
             <button id="btn-focus-mode" title="Chế độ Tập trung (Phím F)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-700 transition hidden sm:flex">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
@@ -237,59 +262,60 @@
     <div id="sub-toolbar" class="bg-white/95 backdrop-blur border-b border-slate-200 px-2 sm:px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0 overflow-x-auto no-scrollbar">
         <!-- Nhóm công cụ chính -->
         <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-            <button data-tool="pen" class="tool-btn active flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút viết (P)">
+            <button data-tool="pen" class="tool-btn active flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút viết (P)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                <span class="hidden md:inline">Bút</span>
+                <span class="hidden xl:inline">Bút</span>
             </button>
-            <button data-tool="highlighter" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút dạ quang (H)">
+            <button data-tool="highlighter" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Bút dạ quang (H)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                <span class="hidden md:inline">Dạ quang</span>
+                <span class="hidden xl:inline">Dạ quang</span>
             </button>
-            <button data-tool="eraser" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Tẩy thông minh (E)">
+            <button data-tool="eraser" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Tẩy thông minh (E)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                <span class="hidden md:inline">Tẩy</span>
+                <span class="hidden xl:inline">Tẩy</span>
+            </button>
+
+            <!-- Thước kẻ ảo (Scrble Ink style) -->
+            <button id="btn-toggle-ruler" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white transition" title="Bật/tắt Thước kẻ ảo bám mép (Phím R)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17L17 3l4 4L7 21H3v-4zM14 6l2 2M11 9l2 2M8 12l2 2"/></svg>
+                <span class="hidden xl:inline">Thước</span>
             </button>
 
             <!-- Menu Hình học -->
             <div class="relative">
-                <button id="btn-shapes-menu" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Vẽ hình học (L / C)">
+                <button id="btn-shapes-menu" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Vẽ hình học (L / C)">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-                    <span id="active-shape-label" class="hidden md:inline">Hình học</span>
+                    <span id="active-shape-label" class="hidden xl:inline">Hình học</span>
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                 </button>
             </div>
 
-            <button data-tool="select" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chọn Ảnh/Chữ & Khoanh vùng Lasso (S)">
+            <button data-tool="select" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chọn Ảnh/Chữ & Khoanh vùng Lasso (S)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
-                <span class="hidden md:inline">Chọn / Lasso</span>
+                <span class="hidden 2xl:inline">Lasso</span>
             </button>
-            <button data-tool="text" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chèn Văn bản (T)">
+            <button data-tool="text" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white" title="Chèn Văn bản (T)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8"/></svg>
-                <span class="hidden lg:inline">Chữ</span>
             </button>
-            <button id="btn-insert-image" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition" title="Chèn ảnh từ máy hoặc nhấn Ctrl+V để dán">
+            <button id="btn-insert-image" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition" title="Chèn ảnh từ máy hoặc nhấn Ctrl+V để dán">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                <span class="hidden lg:inline">Ảnh</span>
             </button>
-            <button data-tool="laser" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-white" title="Bút Laser chỉ bài (K)">
+            <button data-tool="laser" class="tool-btn flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-white" title="Bút Laser chỉ bài (K)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-                <span class="hidden lg:inline">Laser</span>
             </button>
+        </div>
+
+        <!-- Khay Bút Chọn Nhanh 1 Chạm (Quick Pen Presets kiểu Scrble Ink) -->
+        <div id="quick-presets-bar" class="flex items-center gap-0.5 bg-slate-50 px-1.5 py-0.5 rounded-xl border border-slate-200 shrink-0" title="Khay bút chọn nhanh 1 chạm (chuyển tức thì giữa Bút & Dạ quang)">
+            <!-- Render động bằng JS -->
         </div>
 
         <!-- Tùy chỉnh động theo công cụ đang chọn -->
         <div class="flex items-center gap-2 shrink-0">
             <!-- Tùy chọn Bút / Hình học / Chữ -->
             <div id="opt-pen-group" class="flex items-center gap-2">
-                <div id="pen-colors" class="flex items-center gap-1.5">
-                    <button data-color="#0f172a" id="adaptive-ink-dot" class="pen-dot active w-5 h-5 rounded-full bg-slate-900 border border-slate-300" title="Đen (tự đổi Trắng trên bảng đen)"></button>
-                    <button data-color="#1d4ed8" class="pen-dot w-5 h-5 rounded-full bg-blue-700 border border-slate-300" title="Xanh dương"></button>
-                    <button data-color="#dc2626" class="pen-dot w-5 h-5 rounded-full bg-red-600 border border-slate-300" title="Đỏ"></button>
-                    <button data-color="#15803d" class="pen-dot w-5 h-5 rounded-full bg-green-700 border border-slate-300" title="Xanh lá"></button>
-                    <button data-color="#7e22ce" class="pen-dot w-5 h-5 rounded-full bg-purple-700 border border-slate-300" title="Tím"></button>
-                    <input type="color" id="custom-color-picker" value="#0f172a" title="Màu tùy chỉnh" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0">
-                </div>
-                <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                <input type="color" id="custom-color-picker" value="#0f172a" title="Đổi màu tùy chỉnh (cập nhật luôn ô bút đang chọn)" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0">
+                <div class="flex items-center gap-1.5 pl-1.5 border-l border-slate-200">
                     <input type="range" id="stroke-width-slider" min="1" max="20" value="3" class="w-16 sm:w-20 accent-blue-600 cursor-pointer" title="Độ dày nét">
                     <span id="stroke-width-label" class="text-xs font-semibold text-slate-600 w-7 text-center">3px</span>
                 </div>
@@ -306,6 +332,10 @@
                 <button data-hl-color="#4ade80" class="pen-dot w-5 h-5 rounded-full bg-green-400 border border-green-500" title="Xanh lá"></button>
                 <button data-hl-color="#f472b6" class="pen-dot w-5 h-5 rounded-full bg-pink-400 border border-pink-500" title="Hồng"></button>
                 <button data-hl-color="#38bdf8" class="pen-dot w-5 h-5 rounded-full bg-sky-400 border border-sky-500" title="Xanh dương"></button>
+                <div class="flex items-center gap-1 pl-1.5 border-l border-slate-200">
+                    <input type="range" id="hl-width-slider" min="12" max="42" value="22" class="w-16 accent-blue-600 cursor-pointer" title="Độ rộng nét dạ quang">
+                    <span id="hl-width-label" class="text-[11px] font-semibold text-slate-600 w-7 text-center">22px</span>
+                </div>
             </div>
 
             <!-- Tùy chọn Tẩy -->
@@ -325,6 +355,7 @@
             <div id="opt-lasso-actions" class="hidden items-center gap-1.5 bg-blue-50 border border-blue-200 px-2 py-1 rounded-lg">
                 <span class="text-[11px] font-semibold text-blue-700">Cụm nét:</span>
                 <input type="color" id="lasso-recolor-picker" value="#dc2626" title="Đổi màu cụm nét đang chọn" class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0">
+                <button id="btn-lasso-duplicate" class="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-700" title="Nhân bản cụm nét đang chọn">Nhân bản</button>
                 <button id="btn-lasso-delete" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700">Xóa cụm</button>
             </div>
         </div>
@@ -333,17 +364,17 @@
         <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-palm-rejection" title="Chống chạm lòng bàn tay (chỉ nhận bút Stylus)" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>
-                <span class="hidden xl:inline">Chỉ bút</span>
+                <span class="hidden 2xl:inline">Chỉ bút</span>
             </button>
 
             <button id="btn-clear-page" title="Xóa sạch nội dung trang hiện tại" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                <span class="hidden xl:inline">Xóa sạch</span>
+                <span class="hidden 2xl:inline">Xóa sạch</span>
             </button>
 
             <button id="btn-delete-page" title="Xóa 1 hoặc nhiều trang lựa chọn" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                <span class="hidden xl:inline">Xóa trang</span>
+                <span class="hidden 2xl:inline">Xóa trang</span>
             </button>
         </div>
     </div>
@@ -411,11 +442,24 @@
         </div>
     </div>
 
-    <!-- Nút thoát Focus Mode -->
-    <button id="btn-exit-focus" title="Thoát chế độ Tập trung (Phím F)" class="hidden fixed top-2 right-2 z-50 items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900/80 text-white text-xs font-semibold shadow-lg hover:bg-slate-900 transition">
+    <!-- Nút thoát Focus Mode & Thanh chuyển trang nhanh khi ở Focus Mode -->
+    <button id="btn-exit-focus" title="Thoát chế độ Tập trung (Phím F)" class="hidden fixed top-14 right-3 z-50 items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/85 text-white text-xs font-semibold shadow-lg hover:bg-slate-900 transition">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         Thoát Tập trung
     </button>
+
+    <div id="focus-page-pill" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 items-center gap-1.5 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+        <button id="focus-prev-page" class="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30" title="Trang trước">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span id="focus-status-text" class="px-1.5 whitespace-nowrap">Trang 1 / 1</span>
+        <button id="focus-next-page" class="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30" title="Trang sau">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button id="focus-add-page" class="p-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700 ml-0.5" title="Thêm trang mới">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </button>
+    </div>
 
     <!-- ==================== 3. KHÔNG GIAN BẢNG VIẾT ==================== -->
     <main id="workspace" class="flex-1 overflow-auto relative p-3 sm:p-5">
@@ -428,7 +472,7 @@
                     <canvas id="obj-canvas" class="pointer-events-none"></canvas>
                     <!-- Lớp 3: Mực viết tay & Hình học -->
                     <canvas id="ink-canvas" class="pointer-events-none"></canvas>
-                    <!-- Lớp tương tác: Preview hình, Lasso, Khung chọn, Con trỏ tẩy, Laser -->
+                    <!-- Lớp tương tác: Preview hình, Thước kẻ ảo, Lasso, Khung chọn, Con trỏ tẩy, Laser -->
                     <canvas id="preview-canvas" class="cursor-crosshair"></canvas>
                 </div>
                 <!-- Ô nhập văn bản trực tiếp (hiện khi dùng công cụ Text) -->
@@ -650,25 +694,15 @@
     <!-- CON TRỎ BÚT ĐIỆN TỬ CÓ TAY CẦM & ĐẦU NGÒI -->
     <div id="custom-pen-cursor" class="hidden">
         <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Đuôi bút (nút bấm) -->
             <path d="M42.8 3.6L48.4 9.2C49.3 10.1 49.3 11.5 48.4 12.4L45.6 15.2L36.8 6.4L39.6 3.6C40.5 2.7 41.9 2.7 42.8 3.6Z" fill="#334155" stroke="#0f172a" stroke-width="1.2"/>
-            <!-- Thân bút trên -->
             <path d="M36.8 6.4L45.6 15.2L30.2 30.6L21.4 21.8L36.8 6.4Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2"/>
-            <!-- Ánh sáng dọc thân bút -->
             <path d="M37.5 9.2L24.5 22.2" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
-            <!-- Kẹp bút kim loại -->
             <path d="M39.5 11.5L47.2 19.2C47.8 19.8 47.8 20.8 47.2 21.4L39.2 29.4" stroke="#cbd5e1" stroke-width="2.1" stroke-linecap="round"/>
-            <!-- Tay cầm chống trượt (Grip) -->
             <path d="M21.4 21.8L30.2 30.6L21.2 39.6L12.4 30.8L21.4 21.8Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.2"/>
-            <!-- Vân ngang tay cầm -->
             <path d="M19.2 24L28 32.8M16.8 26.4L25.6 35.2M14.5 28.7L23.3 37.5" stroke="#475569" stroke-width="1.1" stroke-linecap="round"/>
-            <!-- Khuyên kim loại nối đầu bút -->
             <path d="M12.4 30.8L21.2 39.6L19.1 41.7L10.3 32.9L12.4 30.8Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
-            <!-- Đầu côn ngòi bút -->
             <path d="M10.3 32.9L19.1 41.7L7.5 47.2L4.8 44.5L10.3 32.9Z" fill="#f8fafc" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>
-            <!-- Đầu ngòi mực (đổi màu theo màu bút đang chọn) -->
             <path id="pen-cursor-nib" d="M4.8 44.5L7.5 47.2L2.2 49.8L4.8 44.5Z" fill="#0f172a" stroke="#0f172a" stroke-width="0.9" stroke-linejoin="round"/>
-            <!-- Chấm định vị chính xác điểm đặt ngòi -->
             <circle id="pen-cursor-dot" cx="2.2" cy="49.8" r="1.5" fill="#0f172a"/>
         </svg>
     </div>
@@ -689,6 +723,18 @@
         const MAX_HISTORY = 30;
         const IMAGE_CACHE = new Map();
 
+        // Khay bút chọn nhanh 1 chạm kiểu Scrble Ink
+        const QUICK_PRESETS = [
+            { id: 'p_black_thin', tool: 'pen', color: '#0f172a', width: 2, adaptive: true, label: 'Bút Đen mảnh (2px)' },
+            { id: 'p_blue', tool: 'pen', color: '#1d4ed8', width: 3, adaptive: false, label: 'Bút Xanh dương (3px)' },
+            { id: 'p_red', tool: 'pen', color: '#dc2626', width: 3, adaptive: false, label: 'Bút Đỏ nhấn mạnh (3px)' },
+            { id: 'p_green', tool: 'pen', color: '#15803d', width: 3, adaptive: false, label: 'Bút Xanh lá (3px)' },
+            { id: 'p_black_bold', tool: 'pen', color: '#0f172a', width: 6, adaptive: true, label: 'Bút Đen đậm (6px)' },
+            { id: 'p_hl_yellow', tool: 'highlighter', color: '#facc15', width: 22, adaptive: false, label: 'Dạ quang Vàng (22px)' },
+            { id: 'p_hl_cyan', tool: 'highlighter', color: '#38bdf8', width: 22, adaptive: false, label: 'Dạ quang Xanh dương (22px)' },
+            { id: 'p_hl_green', tool: 'highlighter', color: '#4ade80', width: 22, adaptive: false, label: 'Dạ quang Xanh lá (22px)' }
+        ];
+
         const state = {
             notebooks: [],
             currentNb: null,
@@ -696,15 +742,34 @@
 
             tool: 'pen', // pen | highlighter | eraser | shape | select | text | laser
             shapeType: 'line',
+            activePresetId: 'p_black_thin',
             penColor: '#0f172a',
             hlColor: '#facc15',
-            strokeWidth: 3,
-            penMode: 'smooth', // smooth (Bút mịn) | crisp (Bút nét)
+            strokeWidth: 2,
+            hlWidth: 22,
+            penMode: 'smooth', // smooth | crisp
             eraserMode: 'area', // area | stroke
             eraserSize: 32,
             palmRejection: false,
             zoom: 1,
             wheelToZoom: false,
+
+            // Thước kẻ ảo (Virtual Ruler)
+            ruler: {
+                visible: false,
+                cx: 397,
+                cy: 340,
+                length: 520,
+                thickness: 62,
+                angle: 0,
+                dragMode: null, // 'move' | 'rotate-left' | 'rotate-right'
+                dragStart: null,
+                initCx: 0,
+                initCy: 0,
+                initAngle: 0,
+                snapEdge: null, // -1 (mép trên) | 1 (mép dưới)
+                snapStartPt: null
+            },
 
             // Trạng thái vẽ
             isDrawing: false,
@@ -823,12 +888,261 @@
             });
         });
 
+        // ==================== KHAY BÚT CHỌN NHANH (QUICK PEN PRESETS) ====================
+        function getPresetDisplayColor(preset) {
+            const page = getCurrentPage();
+            const isBlackboard = page && page.bgType === 'blackboard';
+            if (preset.adaptive) {
+                return isBlackboard ? '#ffffff' : '#0f172a';
+            }
+            return preset.color;
+        }
+
+        function renderQuickPresets() {
+            const bar = document.getElementById('quick-presets-bar');
+            if (!bar) return;
+            bar.innerHTML = '';
+
+            QUICK_PRESETS.forEach(preset => {
+                const isActive = (state.tool === preset.tool) && (state.activePresetId === preset.id);
+                const dispColor = getPresetDisplayColor(preset);
+                const btn = document.createElement('button');
+                btn.className = `preset-slot ${isActive ? 'active' : ''}`;
+                btn.title = preset.label;
+
+                // Kích thước chấm tròn thể hiện trực tiếp độ dày nét
+                const dotSize = preset.tool === 'highlighter'
+                    ? 18
+                    : Math.max(7, Math.min(16, Math.round(preset.width * 2 + 4)));
+
+                const dot = document.createElement('span');
+                dot.style.width = `${dotSize}px`;
+                dot.style.height = `${dotSize}px`;
+                dot.style.borderRadius = '9999px';
+                dot.style.backgroundColor = dispColor;
+                dot.style.opacity = preset.tool === 'highlighter' ? '0.68' : '1';
+                dot.style.border = dispColor.toLowerCase() === '#ffffff'
+                    ? '1.5px solid #94a3b8'
+                    : (preset.tool === 'highlighter' ? '1.5px solid rgba(15,23,42,0.2)' : '1px solid rgba(0,0,0,0.15)');
+
+                btn.appendChild(dot);
+                btn.addEventListener('click', () => applyQuickPreset(preset));
+                bar.appendChild(btn);
+            });
+        }
+
+        function applyQuickPreset(preset) {
+            state.activePresetId = preset.id;
+            const col = getPresetDisplayColor(preset);
+            if (preset.tool === 'highlighter') {
+                state.hlColor = col;
+                state.hlWidth = preset.width;
+                document.getElementById('hl-width-slider').value = preset.width;
+                document.getElementById('hl-width-label').textContent = `${preset.width}px`;
+                document.querySelectorAll('[data-hl-color]').forEach(d => {
+                    d.classList.toggle('active', d.dataset.hlColor.toLowerCase() === col.toLowerCase());
+                });
+                setTool('highlighter');
+            } else {
+                state.penColor = col;
+                state.strokeWidth = preset.width;
+                document.getElementById('custom-color-picker').value = col;
+                document.getElementById('stroke-width-slider').value = preset.width;
+                document.getElementById('stroke-width-label').textContent = `${preset.width}px`;
+                setTool('pen');
+            }
+            updatePenCursorColor();
+            renderQuickPresets();
+        }
+
+        // ==================== THƯỚC KẺ ẢO THÔNG MINH (VIRTUAL RULER) ====================
+        function toRulerLocal(pt) {
+            const dx = pt.x - state.ruler.cx;
+            const dy = pt.y - state.ruler.cy;
+            const cos = Math.cos(-state.ruler.angle);
+            const sin = Math.sin(-state.ruler.angle);
+            return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+        }
+
+        function fromRulerLocal(lx, ly) {
+            const cos = Math.cos(state.ruler.angle);
+            const sin = Math.sin(state.ruler.angle);
+            return {
+                x: state.ruler.cx + lx * cos - ly * sin,
+                y: state.ruler.cy + lx * sin + ly * cos
+            };
+        }
+
+        function hitTestRuler(pt) {
+            if (!state.ruler.visible) return null;
+            const loc = toRulerLocal(pt);
+            const halfL = state.ruler.length / 2;
+            const halfT = state.ruler.thickness / 2;
+
+            // 2 nút tròn xoay góc ở 2 đầu thước
+            if (Math.hypot(loc.x - (-halfL + 26), loc.y) <= 18) return 'rotate-left';
+            if (Math.hypot(loc.x - (halfL - 26), loc.y) <= 18) return 'rotate-right';
+
+            // Thân thước để kéo di chuyển
+            if (Math.abs(loc.x) <= halfL && Math.abs(loc.y) <= halfT) return 'move';
+            return null;
+        }
+
+        function detectRulerSnapEdge(pt) {
+            if (!state.ruler.visible) return null;
+            const loc = toRulerLocal(pt);
+            const halfL = state.ruler.length / 2;
+            const halfT = state.ruler.thickness / 2;
+            if (Math.abs(loc.x) > halfL + 16) return null;
+            if (Math.abs(loc.y - (-halfT)) <= 24) return -1; // Mép trên
+            if (Math.abs(loc.y - halfT) <= 24) return 1;     // Mép dưới
+            return null;
+        }
+
+        function snapPointToRuler(pt, edgeSign) {
+            const loc = toRulerLocal(pt);
+            const halfT = state.ruler.thickness / 2;
+            const offset = edgeSign * (halfT + 1.5);
+            return fromRulerLocal(loc.x, offset);
+        }
+
+        function snapRulerAngle(rad) {
+            let deg = (rad * 180) / Math.PI;
+            const snapAngles = [-180, -150, -135, -120, -90, -60, -45, -30, 0, 30, 45, 60, 90, 120, 135, 150, 180];
+            for (const target of snapAngles) {
+                if (Math.abs(deg - target) <= 2.5) {
+                    return (target * Math.PI) / 180;
+                }
+            }
+            return rad;
+        }
+
+        function drawVirtualRuler(ctx) {
+            if (!state.ruler.visible) return;
+            const r = state.ruler;
+            const halfL = r.length / 2;
+            const halfT = r.thickness / 2;
+
+            ctx.save();
+            ctx.translate(r.cx, r.cy);
+            ctx.rotate(r.angle);
+
+            // Đổ bóng nhẹ cho thước
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 4;
+
+            // Thân thước trong suốt kiểu kính mờ
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(-halfL, -halfT, r.length, r.thickness, 6);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.stroke();
+
+            // Đánh dấu mép đang hút mực
+            if (r.snapEdge !== null) {
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const ey = r.snapEdge * halfT;
+                ctx.moveTo(-halfL + 4, ey);
+                ctx.lineTo(halfL - 4, ey);
+                ctx.stroke();
+            }
+
+            // Vạch chia cm / mm hai mép
+            ctx.strokeStyle = '#475569';
+            ctx.fillStyle = '#334155';
+            ctx.font = '600 9px Inter, sans-serif';
+            ctx.textAlign = 'center';
+
+            const pxPerMm = 3.8; // xấp xỉ tỷ lệ mm trên A4
+            const totalMm = Math.floor((r.length - 64) / pxPerMm);
+            const startX = -((totalMm * pxPerMm) / 2);
+
+            for (let mm = 0; mm <= totalMm; mm++) {
+                const x = startX + mm * pxPerMm;
+                const isCm = mm % 10 === 0;
+                const isHalfCm = mm % 5 === 0;
+                const tickH = isCm ? 13 : (isHalfCm ? 9 : 5);
+
+                ctx.lineWidth = isCm ? 1.3 : 0.8;
+                ctx.beginPath();
+                // Mép trên
+                ctx.moveTo(x, -halfT);
+                ctx.lineTo(x, -halfT + tickH);
+                // Mép dưới
+                ctx.moveTo(x, halfT);
+                ctx.lineTo(x, halfT - tickH);
+                ctx.stroke();
+
+                if (isCm) {
+                    ctx.fillText(String(mm / 10), x, -halfT + 22);
+                }
+            }
+
+            // 2 tay nắm tròn xoay góc ở 2 đầu thước
+            [-halfL + 26, halfL - 26].forEach(hx => {
+                ctx.beginPath();
+                ctx.arc(hx, 0, 11, 0, Math.PI * 2);
+                ctx.fillStyle = '#eff6ff';
+                ctx.fill();
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Biểu tượng xoay nhỏ
+                ctx.beginPath();
+                ctx.arc(hx, 0, 4.5, 0.3, Math.PI * 1.65);
+                ctx.stroke();
+            });
+
+            // Hiển thị góc độ ở chính giữa thước
+            let deg = Math.round(((r.angle * 180) / Math.PI) * 10) / 10;
+            if (Object.is(deg, -0)) deg = 0;
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath();
+            ctx.roundRect(-24, -10, 48, 20, 10);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 11px Inter, sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${deg}°`, 0, 0.5);
+
+            ctx.restore();
+        }
+
+        function toggleVirtualRuler() {
+            state.ruler.visible = !state.ruler.visible;
+            const btn = document.getElementById('btn-toggle-ruler');
+            btn.classList.toggle('bg-blue-600', state.ruler.visible);
+            btn.classList.toggle('text-white', state.ruler.visible);
+            btn.classList.toggle('hover:bg-blue-700', state.ruler.visible);
+            btn.classList.toggle('hover:bg-white', !state.ruler.visible);
+
+            if (state.ruler.visible) {
+                const page = getCurrentPage();
+                const dim = getDim(page ? page.orientation : 'portrait');
+                if (state.ruler.cx < 60 || state.ruler.cx > dim.w - 60 || state.ruler.cy < 60 || state.ruler.cy > dim.h - 60) {
+                    state.ruler.cx = dim.w / 2;
+                    state.ruler.cy = dim.h * 0.35;
+                }
+                showToast('Đã bật Thước kẻ ảo! Kéo thân để dời, kéo 2 vòng tròn để xoay, đặt bút sát mép để kẻ thẳng.', 'info');
+            }
+            renderPreviewLayer();
+        }
+
+        document.getElementById('btn-toggle-ruler').addEventListener('click', toggleVirtualRuler);
+
         // ==================== INDEXEDDB LƯU TRỮ BỀN VỮNG ====================
         const DB_NAME = 'CATPadInkProDB';
         const DB_VER = 2;
         const JOURNAL_RETENTION_DAYS = 7;
         const JOURNAL_MAX_AGE_MS = JOURNAL_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-        const LAST_SESSION_KEY = 'catpad_last_session_v1';
         let dbInstance = null;
 
         function openDB() {
@@ -954,27 +1268,16 @@
             }
         }
 
-        function saveLastSessionPointer() {
-            if (!state.currentNb) return;
-            try {
-                localStorage.setItem(LAST_SESSION_KEY, JSON.stringify({
-                    nbId: state.currentNb.id,
-                    pageIdx: state.pageIdx,
-                    savedAt: Date.now()
-                }));
-            } catch (_) {}
-        }
-
         let saveTimer = null;
         function scheduleAutoSave() {
             const badge = document.getElementById('save-status-badge');
             badge.textContent = 'Đang lưu...';
             badge.className = 'hidden xl:inline-flex items-center text-[11px] font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full';
-            saveLastSessionPointer();
             clearTimeout(saveTimer);
             saveTimer = setTimeout(async () => {
                 if (!state.currentNb) return;
                 try {
+                    state.currentNb.lastPageIdx = state.pageIdx;
                     await dbSaveNotebook(state.currentNb);
                     await recordJournalSession(state.currentNb, state.pageIdx, false);
                     badge.textContent = 'Đã lưu nhật ký';
@@ -987,8 +1290,8 @@
 
         async function flushSaveNow() {
             if (!state.currentNb) return;
-            saveLastSessionPointer();
             try {
+                state.currentNb.lastPageIdx = state.pageIdx;
                 await dbSaveNotebook(state.currentNb);
                 await recordJournalSession(state.currentNb, state.pageIdx, false);
             } catch (_) {}
@@ -1015,6 +1318,7 @@
                 id: uid('nb'),
                 title: title || formatNowTitle(),
                 updatedAt: Date.now(),
+                lastPageIdx: 0,
                 pages: pages && pages.length ? pages : [createBlankPage('lined', 'portrait')]
             };
         }
@@ -1049,7 +1353,6 @@
             state.currentNb = nb;
             state.pageIdx = Math.max(0, Math.min(pageIndex, nb.pages.length - 1));
             document.getElementById('notebook-title-input').value = nb.title;
-            saveLastSessionPointer();
             recordJournalSession(nb, state.pageIdx, false);
             loadCurrentPage();
         }
@@ -1074,16 +1377,12 @@
         const BG_NAMES = { blank: 'Trắng', lined: 'Kẻ ngang', grid: 'Ô ly', dot: 'Chấm bi', blackboard: 'Bảng đen' };
         function updateBgUI(bgType) {
             document.getElementById('bg-label').textContent = BG_NAMES[bgType] || 'Trắng';
-            const adaptiveDot = document.getElementById('adaptive-ink-dot');
             if (bgType === 'blackboard') {
-                adaptiveDot.dataset.color = '#ffffff';
-                adaptiveDot.style.backgroundColor = '#ffffff';
                 if (state.penColor === '#0f172a') setPenColor('#ffffff');
             } else {
-                adaptiveDot.dataset.color = '#0f172a';
-                adaptiveDot.style.backgroundColor = '#0f172a';
                 if (state.penColor === '#ffffff') setPenColor('#0f172a');
             }
+            renderQuickPresets();
         }
 
         function updateHeaderPageUI() {
@@ -1092,6 +1391,11 @@
             document.getElementById('btn-page-overview').textContent = `Trang ${cur}/${total}`;
             document.getElementById('btn-prev-page').disabled = state.pageIdx === 0;
             document.getElementById('btn-next-page').disabled = state.pageIdx === total - 1;
+
+            // Cập nhật thanh chuyển trang trong Focus Mode
+            document.getElementById('focus-status-text').textContent = `Trang ${cur} / ${total} · ${Math.round(state.zoom * 100)}%`;
+            document.getElementById('focus-prev-page').disabled = state.pageIdx === 0;
+            document.getElementById('focus-next-page').disabled = state.pageIdx === total - 1;
 
             const page = getCurrentPage();
             const hist = page ? state.historyMap.get(page.id) : null;
@@ -1315,7 +1619,7 @@
                 return;
             }
 
-            if (mode === 'crisp') {
+            if (mode === 'crisp' || pts.length === 2) {
                 ctx.beginPath();
                 ctx.moveTo(pts[0].x, pts[0].y);
                 for (let i = 1; i < pts.length; i++) {
@@ -1564,6 +1868,9 @@
             if (!page) return;
             const dim = getDim(page.orientation);
             previewCtx.clearRect(0, 0, dim.w, dim.h);
+
+            // Vẽ thước kẻ ảo nếu đang bật
+            drawVirtualRuler(previewCtx);
 
             if (state.tool === 'select' && state.selectedObjId) {
                 const obj = page.objects.find(o => o.id === state.selectedObjId);
@@ -1855,7 +2162,7 @@
         });
         inlineTextInput.addEventListener('blur', commitInlineText);
 
-        // ==================== CHÈN ẢNH & DÁN ẢNH (CTRL+V) ====================
+        // ==================== CHÈN ẢNH & DÁN NHANH CLIPBOARD ====================
         function insertImageToPage(src) {
             loadImageCached(src).then((img) => {
                 if (!img) return;
@@ -1881,7 +2188,7 @@
                 setTool('select');
                 renderObjLayer().then(() => renderPreviewLayer());
                 pushHistory();
-                showToast('Đã chèn ảnh! Kéo để di chuyển/thu phóng, chọn Bút để viết đè.', 'success');
+                showToast('Đã dán ảnh! Kéo để di chuyển/thu phóng, chọn Bút để viết đè.', 'success');
             });
         }
 
@@ -1896,6 +2203,31 @@
             reader.readAsDataURL(file);
             e.target.value = '';
         });
+
+        // Nút Dán nhanh từ Clipboard (kiểu Scrble Ink)
+        document.getElementById('btn-quick-paste').addEventListener('click', async () => {
+            try {
+                if (navigator.clipboard && navigator.clipboard.read) {
+                    const items = await navigator.clipboard.read();
+                    for (const item of items) {
+                        const imgType = item.types.find(t => t.startsWith('image/'));
+                        if (imgType) {
+                            const blob = await item.getType(imgType);
+                            const reader = new FileReader();
+                            reader.onload = (ev) => insertImageToPage(ev.target.result);
+                            reader.readAsDataURL(blob);
+                            return;
+                        }
+                    }
+                    showToast('Clipboard chưa có ảnh. Hãy chụp màn hình rồi nhấn nút này hoặc Ctrl+V!', 'warning');
+                } else {
+                    showToast('Hãy nhấn phím Ctrl+V trên bàn phím để dán ảnh trực tiếp!', 'info');
+                }
+            } catch (_) {
+                showToast('Hãy nhấn phím Ctrl+V trên bàn phím để dán ảnh trực tiếp!', 'info');
+            }
+        });
+
         window.addEventListener('paste', (e) => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
             const items = e.clipboardData && e.clipboardData.items;
@@ -1921,6 +2253,17 @@
             state.activePointerId = e.pointerId;
             const pt = getPoint(e);
             const page = getCurrentPage();
+
+            // Ưu tiên tương tác kéo/xoay Thước kẻ ảo nếu click trúng thước
+            const rulerHit = hitTestRuler(pt);
+            if (rulerHit) {
+                state.ruler.dragMode = rulerHit;
+                state.ruler.dragStart = pt;
+                state.ruler.initCx = state.ruler.cx;
+                state.ruler.initCy = state.ruler.cy;
+                state.ruler.initAngle = state.ruler.angle;
+                return;
+            }
 
             if (state.tool === 'text') {
                 openInlineTextAt(pt);
@@ -2018,13 +2361,26 @@
                 return;
             }
 
+            // Kiểm tra bám mép Thước kẻ ảo cho Bút / Dạ quang
             state.isDrawing = true;
+            state.ruler.snapEdge = null;
+            let startPt = pt;
+            if ((state.tool === 'pen' || state.tool === 'highlighter') && state.ruler.visible) {
+                const edge = detectRulerSnapEdge(pt);
+                if (edge !== null) {
+                    state.ruler.snapEdge = edge;
+                    startPt = snapPointToRuler(pt, edge);
+                    state.ruler.snapStartPt = startPt;
+                    renderPreviewLayer();
+                }
+            }
+
             if (state.tool === 'eraser') {
-                state.currentStroke = { id: uid('er'), type: 'erase-path', width: state.eraserSize, points: [pt] };
+                state.currentStroke = { id: uid('er'), type: 'erase-path', width: state.eraserSize, points: [startPt] };
             } else if (state.tool === 'highlighter') {
-                state.currentStroke = { id: uid('hl'), type: 'path', tool: 'highlighter', mode: 'smooth', color: state.hlColor, width: Math.max(18, state.strokeWidth * 4), points: [pt] };
+                state.currentStroke = { id: uid('hl'), type: 'path', tool: 'highlighter', mode: 'smooth', color: state.hlColor, width: state.hlWidth, points: [startPt] };
             } else {
-                state.currentStroke = { id: uid('st'), type: 'path', tool: 'pen', mode: state.penMode, color: state.penColor, width: state.strokeWidth, points: [pt] };
+                state.currentStroke = { id: uid('st'), type: 'path', tool: 'pen', mode: state.ruler.snapEdge !== null ? 'crisp' : state.penMode, color: state.penColor, width: state.strokeWidth, points: [startPt] };
             }
             page.strokes.push(state.currentStroke);
             renderInkLayer();
@@ -2035,6 +2391,41 @@
             if (state.palmRejection && e.pointerType === 'touch') return;
             const pt = getPoint(e);
             const page = getCurrentPage();
+
+            // Đang kéo hoặc xoay Thước kẻ ảo
+            if (state.ruler.dragMode && e.pointerId === state.activePointerId) {
+                if (state.ruler.dragMode === 'move') {
+                    state.ruler.cx = state.ruler.initCx + (pt.x - state.ruler.dragStart.x);
+                    state.ruler.cy = state.ruler.initCy + (pt.y - state.ruler.dragStart.y);
+                } else {
+                    const startAng = Math.atan2(state.ruler.dragStart.y - state.ruler.cy, state.ruler.dragStart.x - state.ruler.cx);
+                    const curAng = Math.atan2(pt.y - state.ruler.cy, pt.x - state.ruler.cx);
+                    let nextAng = state.ruler.initAngle + (curAng - startAng);
+                    // Chuẩn hóa về [-PI, PI]
+                    while (nextAng > Math.PI) nextAng -= Math.PI * 2;
+                    while (nextAng < -Math.PI) nextAng += Math.PI * 2;
+                    state.ruler.angle = snapRulerAngle(nextAng);
+                }
+                renderPreviewLayer();
+                return;
+            }
+
+            // Đổi con trỏ khi rê lên Thước kẻ ảo
+            if (!state.isDrawing && state.ruler.visible) {
+                const hoverHit = hitTestRuler(pt);
+                if (hoverHit === 'move') {
+                    previewCanvas.style.cursor = 'grab';
+                    customPenCursor.classList.add('hidden');
+                } else if (hoverHit === 'rotate-left' || hoverHit === 'rotate-right') {
+                    previewCanvas.style.cursor = 'alias';
+                    customPenCursor.classList.add('hidden');
+                } else {
+                    if (state.tool === 'eraser' || isStylusCursorTool()) previewCanvas.style.cursor = 'none';
+                    else if (state.tool === 'select') previewCanvas.style.cursor = 'default';
+                    else if (state.tool === 'text') previewCanvas.style.cursor = 'text';
+                    else previewCanvas.style.cursor = 'crosshair';
+                }
+            }
 
             if (state.tool === 'eraser' && !state.isDrawing) {
                 renderPreviewLayer(pt);
@@ -2116,6 +2507,14 @@
             }
 
             if (state.currentStroke) {
+                // Nếu đang kẻ dọc theo mép Thước kẻ ảo -> giữ nét thẳng tuyệt đối
+                if (state.ruler.snapEdge !== null) {
+                    const snappedEnd = snapPointToRuler(pt, state.ruler.snapEdge);
+                    state.currentStroke.points = [state.ruler.snapStartPt, snappedEnd];
+                    renderInkLayer();
+                    return;
+                }
+
                 const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
                 for (const ev of events) {
                     state.currentStroke.points.push(getPoint(ev));
@@ -2127,6 +2526,20 @@
 
         function finishPointer(e) {
             const page = getCurrentPage();
+
+            if (state.ruler.dragMode) {
+                state.ruler.dragMode = null;
+                state.activePointerId = null;
+                renderPreviewLayer();
+                return;
+            }
+
+            if (state.ruler.snapEdge !== null) {
+                state.ruler.snapEdge = null;
+                state.ruler.snapStartPt = null;
+                renderPreviewLayer();
+            }
+
             if (state.tool === 'select') {
                 if (state.objDragMode) {
                     state.objDragMode = null;
@@ -2473,7 +2886,7 @@
             e.target.value = '';
         });
 
-        // ==================== THƯ VIỆN SỔ & QUẢN LÝ TRANG ====================
+        // ==================== THƯ VIỆN SỔ & NHẬT KÝ 7 NGÀY ====================
         async function openLibraryModal() {
             closeAllDropdowns();
             const list = await dbGetAllNotebooks();
@@ -2496,7 +2909,7 @@
                     </div>
                 `;
                 row.querySelector('.open-nb-area').addEventListener('click', () => {
-                    loadNotebook(nb, 0);
+                    loadNotebook(nb, nb.lastPageIdx || 0);
                     document.getElementById('modal-library').classList.add('hidden');
                 });
                 row.querySelector('.btn-dup').addEventListener('click', async () => {
@@ -2526,7 +2939,7 @@
                             await dbDeleteNotebook(nb.id);
                             if (isCur) {
                                 const rem = await dbGetAllNotebooks();
-                                if (rem.length) loadNotebook(rem[0], 0);
+                                if (rem.length) loadNotebook(rem[0], rem[0].lastPageIdx || 0);
                                 else { const fresh = createNewNotebook(); await dbSaveNotebook(fresh); loadNotebook(fresh, 0); }
                             }
                             openLibraryModal();
@@ -2541,7 +2954,6 @@
 
         document.getElementById('menu-library').addEventListener('click', openLibraryModal);
 
-        // ==================== GIAO DIỆN NHẬT KÝ MỞ FILE (7 NGÀY) ====================
         function formatJournalDayLabel(ts) {
             const todayKey = getDateKey(Date.now());
             const yestKey = getDateKey(Date.now() - 86400000);
@@ -2640,6 +3052,7 @@
             scheduleAutoSave();
         });
 
+        // ==================== QUẢN LÝ TẤT CẢ CÁC TRANG ====================
         let selectedOverviewIds = new Set();
 
         function updateOverviewSelectionUI() {
@@ -2856,22 +3269,11 @@
         });
 
         const SHAPE_LABELS = {
-            line: 'Đường thẳng',
-            arrow: 'Mũi tên',
-            circle: 'Đường tròn',
-            ellipse: 'Đường Elip',
-            rect: 'Chữ nhật',
-            triangle: 'Tam giác cân',
-            'right-triangle': 'TG vuông',
-            parallelogram: 'Bình hành',
-            rhombus: 'Hình thoi',
-            oxy: 'Hệ trục Oxy',
-            oxyz: 'Hệ trục Oxyz',
-            parabola: 'Parabol',
-            hyperbola: 'Hypecbol',
-            cuboid: 'Hình hộp CN',
-            cube: 'Lập phương',
-            cylinder: 'Hình trụ'
+            line: 'Đường thẳng', arrow: 'Mũi tên', circle: 'Đường tròn', ellipse: 'Đường Elip',
+            rect: 'Chữ nhật', triangle: 'Tam giác cân', 'right-triangle': 'TG vuông',
+            parallelogram: 'Bình hành', rhombus: 'Hình thoi', oxy: 'Hệ trục Oxy',
+            oxyz: 'Hệ trục Oxyz', parabola: 'Parabol', hyperbola: 'Hypecbol',
+            cuboid: 'Hình hộp CN', cube: 'Lập phương', cylinder: 'Hình trụ'
         };
         document.querySelectorAll('.shape-opt').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -2900,7 +3302,12 @@
         }
 
         previewCanvas.addEventListener('pointermove', (e) => {
-            if (isStylusCursorTool()) {
+            if (isStylusCursorTool() && !state.ruler.dragMode) {
+                const pt = getPoint(e);
+                if (state.ruler.visible && hitTestRuler(pt)) {
+                    customPenCursor.classList.add('hidden');
+                    return;
+                }
                 customPenCursor.classList.remove('hidden');
                 customPenCursor.style.transform = `translate3d(${e.clientX - 2}px, ${e.clientY - 50}px, 0)`;
                 customPenCursor.classList.toggle('writing', state.isDrawing);
@@ -2909,7 +3316,7 @@
             }
         });
         previewCanvas.addEventListener('pointerdown', () => {
-            if (isStylusCursorTool()) customPenCursor.classList.add('writing');
+            if (isStylusCursorTool() && !state.ruler.dragMode) customPenCursor.classList.add('writing');
         });
         window.addEventListener('pointerup', () => {
             customPenCursor.classList.remove('writing');
@@ -2965,6 +3372,7 @@
 
             if (!isStylusCursorTool()) customPenCursor.classList.add('hidden');
             updatePenCursorColor();
+            renderQuickPresets();
             renderPreviewLayer();
         }
 
@@ -2978,15 +3386,15 @@
         function setPenColor(hex) {
             state.penColor = hex;
             document.getElementById('custom-color-picker').value = hex;
-            document.querySelectorAll('#pen-colors .pen-dot').forEach(dot => {
-                dot.classList.toggle('active', (dot.dataset.color || '').toLowerCase() === hex.toLowerCase());
-            });
+            // Cập nhật trực tiếp vào ô bút đang chọn nếu đang dùng bút
+            const activeSlot = QUICK_PRESETS.find(p => p.id === state.activePresetId && p.tool === 'pen');
+            if (activeSlot && !activeSlot.adaptive) {
+                activeSlot.color = hex;
+            }
             updatePenCursorColor();
+            renderQuickPresets();
         }
 
-        document.querySelectorAll('#pen-colors .pen-dot').forEach(dot => {
-            dot.addEventListener('click', () => setPenColor(dot.dataset.color));
-        });
         document.getElementById('custom-color-picker').addEventListener('input', (e) => setPenColor(e.target.value));
 
         document.querySelectorAll('[data-pen-mode]').forEach(btn => {
@@ -3010,6 +3418,18 @@
         document.getElementById('stroke-width-slider').addEventListener('input', (e) => {
             state.strokeWidth = parseInt(e.target.value, 10);
             document.getElementById('stroke-width-label').textContent = `${state.strokeWidth}px`;
+            const activeSlot = QUICK_PRESETS.find(p => p.id === state.activePresetId && p.tool === 'pen');
+            if (activeSlot) {
+                activeSlot.width = state.strokeWidth;
+                renderQuickPresets();
+            }
+        });
+
+        document.getElementById('hl-width-slider').addEventListener('input', (e) => {
+            state.hlWidth = parseInt(e.target.value, 10);
+            document.getElementById('hl-width-label').textContent = `${state.hlWidth}px`;
+            const activeSlot = QUICK_PRESETS.find(p => p.id === state.activePresetId && p.tool === 'highlighter');
+            if (activeSlot) activeSlot.width = state.hlWidth;
         });
 
         document.querySelectorAll('[data-eraser-mode]').forEach(btn => {
@@ -3028,7 +3448,7 @@
             });
         });
 
-        // Hành động cụm Lasso
+        // Hành động cụm Lasso: Đổi màu, Nhân bản, Xóa
         document.getElementById('lasso-recolor-picker').addEventListener('input', (e) => {
             const page = getCurrentPage();
             if (!page || state.selectedStrokeIds.length === 0) return;
@@ -3037,6 +3457,32 @@
             });
             renderInkLayer();
             pushHistory();
+        });
+
+        document.getElementById('btn-lasso-duplicate').addEventListener('click', () => {
+            const page = getCurrentPage();
+            if (!page || state.selectedStrokeIds.length === 0) return;
+            const offset = 24;
+            const clones = [];
+            page.strokes.forEach(s => {
+                if (!state.selectedStrokeIds.includes(s.id)) return;
+                const copy = JSON.parse(JSON.stringify(s));
+                copy.id = uid('st');
+                if (copy.type === 'path' && copy.points) {
+                    copy.points.forEach(p => { p.x += offset; p.y += offset; });
+                } else if (copy.type === 'shape') {
+                    copy.x1 += offset; copy.y1 += offset;
+                    copy.x2 += offset; copy.y2 += offset;
+                }
+                clones.push(copy);
+            });
+            page.strokes.push(...clones);
+            state.selectedStrokeIds = clones.map(c => c.id);
+            state.lassoBounds = computeStrokesBounds(clones);
+            renderInkLayer();
+            renderPreviewLayer();
+            pushHistory();
+            showToast('Đã nhân bản cụm nét! Kéo để di chuyển đến vị trí mới.', 'success');
         });
 
         document.getElementById('btn-lasso-delete').addEventListener('click', () => {
@@ -3091,13 +3537,13 @@
         });
 
         // Điều hướng trang & Thêm / Xóa trang
-        document.getElementById('btn-prev-page').addEventListener('click', () => {
-            if (state.pageIdx > 0) { state.pageIdx--; saveLastSessionPointer(); loadCurrentPage(); }
-        });
-        document.getElementById('btn-next-page').addEventListener('click', () => {
-            if (state.pageIdx < state.currentNb.pages.length - 1) { state.pageIdx++; saveLastSessionPointer(); loadCurrentPage(); }
-        });
-        document.getElementById('btn-add-page').addEventListener('click', () => {
+        function goPrevPage() {
+            if (state.pageIdx > 0) { state.pageIdx--; loadCurrentPage(); scheduleAutoSave(); }
+        }
+        function goNextPage() {
+            if (state.pageIdx < state.currentNb.pages.length - 1) { state.pageIdx++; loadCurrentPage(); scheduleAutoSave(); }
+        }
+        function addNewPageAfterCurrent() {
             const cur = getCurrentPage();
             const newPg = createBlankPage(cur ? cur.bgType : 'lined', cur ? cur.orientation : 'portrait');
             state.currentNb.pages.splice(state.pageIdx + 1, 0, newPg);
@@ -3105,10 +3551,15 @@
             loadCurrentPage();
             scheduleAutoSave();
             showToast(`Đã thêm Trang ${state.pageIdx + 1}`, 'success');
-        });
-        document.getElementById('btn-delete-page').addEventListener('click', () => {
-            openPageOverviewModal(true);
-        });
+        }
+
+        document.getElementById('btn-prev-page').addEventListener('click', goPrevPage);
+        document.getElementById('btn-next-page').addEventListener('click', goNextPage);
+        document.getElementById('btn-add-page').addEventListener('click', addNewPageAfterCurrent);
+        document.getElementById('focus-prev-page').addEventListener('click', goPrevPage);
+        document.getElementById('focus-next-page').addEventListener('click', goNextPage);
+        document.getElementById('focus-add-page').addEventListener('click', addNewPageAfterCurrent);
+        document.getElementById('btn-delete-page').addEventListener('click', () => openPageOverviewModal(true));
 
         // Undo / Redo / Focus Mode
         document.getElementById('btn-undo').addEventListener('click', undo);
@@ -3134,6 +3585,9 @@
             canvasWrapper.style.width = `${newW}px`;
             canvasWrapper.style.height = `${newH}px`;
             document.getElementById('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
+            if (state.currentNb) {
+                document.getElementById('focus-status-text').textContent = `Trang ${state.pageIdx + 1} / ${state.currentNb.pages.length} · ${Math.round(state.zoom * 100)}%`;
+            }
 
             if (anchorClientX !== null && anchorClientY !== null && oldW > 0 && oldH > 0) {
                 const relX = (anchorClientX - rect.left) / oldW;
@@ -3184,6 +3638,17 @@
 
         window.addEventListener('wheel', (e) => {
             const isOverWorkspace = workspace.contains(e.target);
+            // Xoay thước nhanh khi lăn chuột trực tiếp trên thước kẻ ảo
+            if (state.ruler.visible && isOverWorkspace && !e.ctrlKey && !e.metaKey) {
+                const pt = getPoint(e);
+                if (hitTestRuler(pt)) {
+                    e.preventDefault();
+                    const deltaRad = (e.deltaY > 0 ? 1 : -1) * (Math.PI / 60); // 3 độ mỗi nấc
+                    state.ruler.angle = snapRulerAngle(state.ruler.angle + deltaRad);
+                    renderPreviewLayer();
+                    return;
+                }
+            }
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 const step = e.deltaY < 0 ? 0.1 : -0.1;
@@ -3217,14 +3682,18 @@
             } else if (k === 'p') setTool('pen');
             else if (k === 'h') setTool('highlighter');
             else if (k === 'e') setTool('eraser');
+            else if (k === 'r') toggleVirtualRuler();
             else if (k === 's') setTool('select');
             else if (k === 't') setTool('text');
             else if (k === 'k') setTool('laser');
             else if (k === 'l') { state.shapeType = 'line'; document.getElementById('active-shape-label').textContent = 'Đường thẳng'; setTool('shape'); }
             else if (k === 'c') { state.shapeType = 'circle'; document.getElementById('active-shape-label').textContent = 'Đường tròn'; setTool('shape'); }
             else if (k === 'f') toggleFocusMode();
-            else if (e.key === 'ArrowLeft' && state.pageIdx > 0) { state.pageIdx--; saveLastSessionPointer(); loadCurrentPage(); }
-            else if (e.key === 'ArrowRight' && state.currentNb && state.pageIdx < state.currentNb.pages.length - 1) { state.pageIdx++; saveLastSessionPointer(); loadCurrentPage(); }
+            else if (k >= '1' && k <= String(QUICK_PRESETS.length)) {
+                applyQuickPreset(QUICK_PRESETS[parseInt(k, 10) - 1]);
+            }
+            else if (e.key === 'ArrowLeft') goPrevPage();
+            else if (e.key === 'ArrowRight') goNextPage();
             else if (e.key === 'Delete' || e.key === 'Backspace') {
                 const page = getCurrentPage();
                 if (!page) return;
@@ -3250,36 +3719,23 @@
                 let targetNb = null;
                 let targetPageIdx = 0;
 
-                try {
-                    const lastRaw = localStorage.getItem(LAST_SESSION_KEY);
-                    if (lastRaw) {
-                        const last = JSON.parse(lastRaw);
-                        const found = allNbs.find(n => n.id === last.nbId);
-                        if (found) {
-                            targetNb = found;
-                            targetPageIdx = Math.max(0, Math.min(last.pageIdx || 0, found.pages.length - 1));
-                        }
-                    }
-                } catch (_) {}
-
-                if (!targetNb) {
-                    if (allNbs.length > 0) {
-                        targetNb = allNbs[0];
-                    } else {
-                        targetNb = createNewNotebook();
-                        await dbSaveNotebook(targetNb);
-                    }
+                if (allNbs.length > 0) {
+                    targetNb = allNbs[0];
+                    targetPageIdx = Math.max(0, Math.min(targetNb.lastPageIdx || 0, targetNb.pages.length - 1));
+                } else {
+                    targetNb = createNewNotebook();
+                    await dbSaveNotebook(targetNb);
                 }
 
                 loadNotebook(targetNb, targetPageIdx);
                 fitZoomWidth();
-                setTool('pen');
+                applyQuickPreset(QUICK_PRESETS[0]);
             } catch (err) {
                 console.error('Bootstrap error:', err);
                 const fallback = createNewNotebook();
                 loadNotebook(fallback, 0);
                 fitZoomWidth();
-                setTool('pen');
+                applyQuickPreset(QUICK_PRESETS[0]);
             }
         }
 
